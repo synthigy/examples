@@ -44,6 +44,14 @@ body {
   transition: opacity 0.12s ease;
 }
 html:not(.ty-ready) body { opacity: 0; }   /* chrome.js reveals once ty-* upgrade */
+
+/* A phone: the document scrolls, header and footer with it. Pinned, the
+   footer's tools would cost a quarter of the screen. */
+@media (max-width: 760px) {
+  html, body { height: auto; }
+  body { min-height: 100dvh; overflow: visible; }
+  .page-scroll { overflow: visible; }
+}
 h1, h2, h3 { display: flex; align-items: center; gap: 10px; margin: 0; }
 p { margin: 0; }
 a { color: var(--ty-color-primary); text-decoration: none; }
@@ -78,6 +86,7 @@ footer { border-top: 1px solid var(--ty-border); color: var(--ty-text-faint); }
 #footer-tools .syn-tools-dock {
   position: static !important; bottom: auto !important; left: auto !important; right: auto !important;
   flex-direction: row !important; align-items: center !important; gap: 8px; z-index: auto !important;
+  flex-wrap: wrap; max-width: 100%;
 }
 #footer-tools .syn-tools-hint { display: none; }
 

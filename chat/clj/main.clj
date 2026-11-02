@@ -215,7 +215,7 @@
 
 (def nav-reset
   "What belongs to the view being left: drafts, the open edit, the popover and the toast."
-  (str "$loading=true, $content='', $editId='', $editText='', $newMember='', $opening=false, "
+  (str "$loading=true, $info=false, $content='', $editId='', $editText='', $newMember='', $opening=false, "
        "document.getElementById('panel')?.replaceChildren(), document.getElementById('toast')?.replaceChildren()"))
 
 (defn go
@@ -248,10 +248,10 @@
          [:span.flex.items-center.gap-1 (icon "hash" :size "xs") (:name r)
           (when (pos? (get unread (:xid r) 0))
             [:ty-tag {:size "xs" :flavor "danger" :title "unread"} (str (get unread (:xid r)))])]
-         [:span.flex.items-center.gap-2.t11.ty-text--
+         [:span.room-stats.flex.items-center.gap-2.t11.ty-text--
           [:span {:title "members"} (icon "users" :size "xs") " " (get-in r [:_count :members] 0)]
           [:span {:title "messages you can read"} (icon "chat" :size "xs") " " (readable (:name r) 0)]]]
-        (access-chip (access uid r))])
+        [:span.room-access (access-chip (access uid r))]])
      (when (empty? rooms)
        [:div.t13.ty-text--.px-3.py-2 "No room lets you in yet."])
      ;; the tab title carries the unread total; re-run on every render
@@ -633,13 +633,53 @@ window.CHAT_TOUR_ACTIONS = { 'open-peer': function () { chatOpen('peer', 40) },
                      #notifications{position:fixed;right:20px;bottom:20px;z-index:60;display:flex;flex-direction:column;gap:10px;width:340px;max-width:calc(100vw - 40px)}
                      .notify{border-left:3px solid var(--ty-color-primary,#6aa0ff);animation:notify-in .25s ease-out}
                      @keyframes notify-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-                     .live-dot{width:7px;height:7px;border-radius:50%;background:#3ccf7a;box-shadow:0 0 0 3px rgba(60,207,122,.2)}"]]
+                     .live-dot{width:7px;height:7px;border-radius:50%;background:#3ccf7a;box-shadow:0 0 0 3px rgba(60,207,122,.2)}
+                     .chat-info-btn,.chat-info-close{display:none}
+                     /* a phone: an app screen, no page scroll. The cast scrolls sideways
+                        under the header, the rooms are one sideways strip, the
+                        conversation takes the rest with the composer at the bottom, and
+                        the room panel is a sheet behind the members button. The tools
+                        dock is the bottom bar. !important: Tailwind's CDN styles load
+                        after this sheet. No child combinators: hiccup escapes > here. */
+                     @media (max-width:760px){
+                       body{height:100dvh!important}
+                       .chat-top{flex-wrap:wrap;gap:6px 10px!important;padding:6px 12px!important}
+                       .chat-sub,#whoami{display:none!important}
+                       .chat-cast{order:10;flex-basis:100%;margin-left:0!important;overflow-x:auto;scrollbar-width:none}
+                       #cast{width:max-content}
+                       #live{flex-direction:column}
+                       .chat-rooms{width:auto!important;flex-direction:row!important;flex-wrap:wrap;align-items:center;border-right:0!important;border-bottom:1px solid var(--ty-border);padding:6px 8px}
+                       .chat-rooms-head{padding:0!important;order:1}
+                       .chat-rooms-label{display:none}
+                       .chat-rooms-head .pl-3{padding-left:0!important}
+                       .chat-open-form{position:absolute;left:8px;right:8px;z-index:30;margin-top:40px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+                       .chat-rooms-list{order:2;flex:1;min-width:0;overflow-x:auto!important;overflow-y:hidden!important;padding:0 4px!important;scrollbar-width:none}
+                       #rooms{flex-direction:row!important;width:max-content}
+                       #rooms a{flex-direction:row!important;align-items:center;gap:8px;white-space:nowrap;padding:6px 10px!important}
+                       .room-stats,.room-access{display:none!important}
+                       .chat-info-btn{display:grid;place-items:center;order:3;width:34px;height:34px;border-radius:8px}
+                       .chat-tray{display:none}
+                       .chat-main{flex:1!important;min-height:0}
+                       #messages{padding:12px!important}
+                       .bw{max-width:88%}
+                       #compose{padding:8px 10px 10px!important}
+                       .chat-panel{display:none!important}
+                       .chat-panel.open{display:flex!important;position:fixed;left:0;right:0;bottom:0;z-index:9998;width:auto!important;max-height:78dvh;
+                                        border:0!important;border-top:1px solid var(--ty-border)!important;border-radius:16px 16px 0 0;
+                                        background:var(--ty-surface-elevated,var(--ty-surface-canvas,#111));box-shadow:0 -12px 40px rgba(0,0,0,.5)}
+                       .chat-info-close{display:flex;align-self:flex-end}
+                       #notifications{left:12px;right:12px;bottom:64px;width:auto}
+                       #toast{left:12px;right:12px!important;max-width:none!important}
+                       .syn-tools-dock{position:static!important;flex-direction:row!important;flex-wrap:nowrap;overflow-x:auto;gap:6px!important;padding:6px 10px;border-top:1px solid var(--ty-border);scrollbar-width:none}
+                       body .syn-tools-btn{padding:6px 10px 6px 8px;box-shadow:none;white-space:nowrap}
+                       body .syn-tools-tour{padding:0 9px 0 7px;box-shadow:none}
+                       .syn-tools-hint{display:none!important}}"]]
            [:body.ty-canvas.ty-text.t13.h-screen.flex.flex-col.overflow-hidden
-            {"data-signals" (json/write-str {:user user-key :room active :loading false
+            {"data-signals" (json/write-str {:user user-key :room active :loading false :info false
                                              :editId "" :editText "" :newMember "" :opening false
                                              :roomName "" :roomDescription ""})}
             ;; ── header: brand · user toggle · whoami · theme · tour ──
-            [:header.ty-elevated.border-b.ty-border-.px-5.py-2.flex.items-center.gap-4.shrink-0
+            [:header.chat-top.ty-elevated.border-b.ty-border-.px-5.py-2.flex.items-center.gap-4.shrink-0
              (when examples-url
                [:a.flex.items-center.gap-1.text-xs.ty-text-.hover:ty-text
                 {:href examples-url :data-tour "examples"}
@@ -649,8 +689,8 @@ window.CHAT_TOUR_ACTIONS = { 'open-peer': function () { chatOpen('peer', 40) },
                (icon "chat" :size "sm")]
               [:div.flex.flex-col.leading-tight
                [:span.font-semibold.ty-text++.text-sm "Synthigy Chat"]
-               [:span.t11.ty-text-- "RLS · live · notifications · SQL"]]]
-             [:div.ml-auto (user-switcher user-key active)]
+               [:span.chat-sub.t11.ty-text-- "RLS · live · notifications · SQL"]]]
+             [:div.chat-cast.ml-auto (user-switcher user-key active)]
              (whoami-chip user-key)
              (wakes-badge 0)
              [:button.ty-text-.hover:ty-text.ml-1
@@ -671,14 +711,14 @@ window.CHAT_TOUR_ACTIONS = { 'open-peer': function () { chatOpen('peer', 40) },
               "data-class:loading" "$loading"}
              ;; the tour's open-room step anchors on the whole sidebar: on the
              ;; small header row its popover sat over the form that + unfolds
-             [:aside.w-64.shrink-0.border-r.ty-border-.flex.flex-col.min-h-0 {:data-tour "open-room"}
-              [:div.px-3.pt-3.pb-2.flex.flex-col.gap-2
+             [:aside.chat-rooms.w-64.shrink-0.border-r.ty-border-.flex.flex-col.min-h-0 {:data-tour "open-room"}
+              [:div.chat-rooms-head.px-3.pt-3.pb-2.flex.flex-col.gap-2
                [:div.flex.items-center.justify-between.pl-3
-                [:span.t11.uppercase.tracking-wide.ty-text-- "Rooms"]
+                [:span.chat-rooms-label.t11.uppercase.tracking-wide.ty-text-- "Rooms"]
                 [:ty-button {:size "xs" :appearance "ghost" :flavor "neutral" :title "Open a room"
                              "data-on:click" "$opening = !$opening"}
                  (icon "plus" :size "xs")]]
-               [:div.flex.flex-col.gap-2.p-2.rounded-lg.ty-content {"data-show" "$opening" :style {:display "none"}}
+               [:div.chat-open-form.flex.flex-col.gap-2.p-2.rounded-lg.ty-content {"data-show" "$opening" :style {:display "none"}}
                 [:ty-input {"data-bind" "roomName" :size "sm" :placeholder "Name (unique)"}]
                 [:ty-input {"data-bind" "roomDescription" :size "sm" :placeholder "Description"}]
                 [:div.flex.justify-end.gap-2
@@ -686,11 +726,14 @@ window.CHAT_TOUR_ACTIONS = { 'open-peer': function () { chatOpen('peer', 40) },
                  [:ty-button {:size "md" :flavor "primary"
                               "data-on:click" "$roomName.trim() && @post('/room/open?user=' + encodeURIComponent($user))"}
                   "Open"]]]]
-              [:div.flex-1.overflow-y-auto.px-3.pb-3 (rooms-sidebar user-key active rooms activity)]
+              [:div.chat-rooms-list.flex-1.overflow-y-auto.px-3.pb-3 (rooms-sidebar user-key active rooms activity)]
+              ;; a phone has no third column: the room panel opens as a sheet
+              [:button.chat-info-btn.ty-text-.hover:ty-text {:title "Members and counts" "data-on:click" "$info = !$info"}
+               (icon "users" :size "sm")]
               ;; the shared tools dock is fixed bottom-left: this tray is its seat
-              [:div.shrink-0.border-t.ty-border-.px-4.pt-3 {:style {:height "220px"}}
+              [:div.chat-tray.shrink-0.border-t.ty-border-.px-4.pt-3 {:style {:height "220px"}}
                [:span.t11.uppercase.tracking-wide.ty-text-- "Synthigy tools"]]]
-             [:main.flex-1.flex.flex-col.min-h-0
+             [:main.chat-main.flex-1.flex.flex-col.min-h-0
               ;; relative flex box → ty-scroll-container fills it absolutely, so its
               ;; height is DEFINITE (= the box), which is what .scroll-wrapper's
               ;; height:100% needs. Resizes with the flex box; no JS.
@@ -712,7 +755,10 @@ window.CHAT_TOUR_ACTIONS = { 'open-peer': function () { chatOpen('peer', 40) },
                    [:ty-button {:size "md" :appearance "ghost" :flavor "neutral" "data-on:click" "$editId=''"} "Cancel"]
                    [:ty-button {:size "md" :flavor "primary" "data-on:click" save} "Save"]]]])
               [:div {"data-show" "$editId == ''"} (compose user-key active rooms)]]
-             [:aside.w-80.shrink-0.border-l.ty-border-.overflow-y-auto.p-4.flex.flex-col.gap-6
+             [:aside.chat-panel.w-80.shrink-0.border-l.ty-border-.overflow-y-auto.p-4.flex.flex-col.gap-6
+              {"data-class:open" "$info"}
+              [:button.chat-info-close.items-center.gap-1.t11.uppercase.tracking-wide.ty-text--
+               {"data-on:click" "$info = false"} (icon "x" :size "xs") "Close"]
               (room-panel user-key active rooms)
               (activity-panel user-key activity)]]
             ;; history popover (patched in by /history) and the write toast

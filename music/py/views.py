@@ -244,7 +244,8 @@ _STYLE = """
     .filters > ty-input { flex-basis: 100%; }
     .row-link { gap: 12px; padding-left: 4px; grid-template-columns: auto minmax(0, 1fr) auto !important; }
     .topbar .gh-wordmark-sm { display: none; }
-    .topbar nav { margin-left: 0; }
+    .sdkchip { white-space: normal; overflow-wrap: anywhere; }
+    .topbar nav { margin-left: 0; min-width: 0; overflow-x: auto; scrollbar-width: none; }
     .row-link .art, .row-link .trk { display: none; }
     .rank { font-size: 1.6rem; }
     .track { grid-template-columns: 1fr auto; }

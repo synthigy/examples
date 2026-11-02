@@ -371,7 +371,7 @@
     }
     ensureStyle();
     engine = (hasDriver ? Promise.resolve() : loadScript(DRIVER + "driver.js.iife.min.js"))
-      .then(function () { return window.SynthigyTour ? null : loadScript("/tour.js"); });
+      .then(function () { return window.SynthigyTour ? null : loadScript((window.SYNTHIGY_BASE || "") + "/tour.js"); });
     engine.catch(function () { engine = null; });
     return engine;
   }

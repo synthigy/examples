@@ -16,6 +16,8 @@
   "use strict";
 
   var Tour = window.SynthigyTour;
+  // The path prefix when every example shares one host (docker/router.mjs).
+  var BASE = window.SYNTHIGY_BASE || "";
   if (!Tour) { console.warn("[guide-tour] /tour.js did not load"); return; }
 
   function guidePhase() { return document.body.getAttribute("data-guide-phase"); }
@@ -29,7 +31,7 @@
   function scenario() { return window.SynthigyScenario; }
   function loggedIn() { return document.body.getAttribute("data-user") === "1"; }
   function movieXidFromPath() {
-    var m = location.pathname.match(/^\/movies\/([A-Za-z0-9_-]+)$/);
+    var m = location.pathname.slice(BASE.length).match(/^\/movies\/([A-Za-z0-9_-]+)$/);
     return m ? m[1] : null;
   }
 
@@ -306,7 +308,7 @@
     document.head.appendChild(el);
   }
 
-  function shareUrl() { return location.origin + "/dashboard"; }
+  function shareUrl() { return location.origin + BASE + "/dashboard"; }
 
   // Drawn as soon as the step opens — a code you have to ask for is a code
   // nobody scans. driver.js renders the popover after `onHighlightStarted`,
@@ -360,11 +362,11 @@
       // guide's movie (2001) is nowhere near page 1.
       var title = (document.getElementById("movie-title") || {}).textContent || "";
       title = title.replace(/\s+/g, " ").trim();
-      var url = "/movies" + (title ? "?q=" + encodeURIComponent(title) : "");
+      var url = BASE + "/movies" + (title ? "?q=" + encodeURIComponent(title) : "");
       companionOpened(openCompanion("movies", url), btn, "List open", url);
     },
     "open-dashboard": function (api, btn) {
-      companionOpened(openCompanion("dashboard", "/dashboard"), btn, "Dashboard open", "/dashboard");
+      companionOpened(openCompanion("dashboard", BASE + "/dashboard"), btn, "Dashboard open", BASE + "/dashboard");
     },
     // The console owns the whole viewport, so the movies lane steps aside and
     // the console's own lane runs on top of it. Closing the console pops back
@@ -393,7 +395,7 @@
     },
     "copy-dashboard": function (api, btn) {
       if (!navigator.clipboard) return;
-      navigator.clipboard.writeText(location.origin + "/dashboard").then(function () {
+      navigator.clipboard.writeText(location.origin + BASE + "/dashboard").then(function () {
         if (!btn) return;
         // Lock the box to its current width first — "Copied" is shorter
         // than the label, and letting the button shrink can collapse a

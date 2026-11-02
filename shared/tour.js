@@ -17,7 +17,8 @@
 // removed without touching anything else. `page` is a RegExp tested against
 // `location.pathname`: a saved step whose page doesn't match this one means
 // the tour lives in another tab (the second tab, the incognito window) and
-// nothing is drawn here. `arm(api)` returns a dispose function and is how a
+// nothing is drawn here. Behind a path prefix (window.SYNTHIGY_BASE, set by
+// docker/router.mjs) the pathname is tested without it. `arm(api)` returns a dispose function and is how a
 // step advances itself on something happening; `onNext(api)` runs on Next
 // and is how a step hands off to another page (`api.setStep(id)` first, then
 // navigate — the pointer is all that survives). `enter(api)` makes a step that
@@ -39,6 +40,11 @@
   var disposeGuard = null;   // keeps `driver-active-element` on through morphs
   var silent = false;      // suppress the "stop the tour?" confirm on destroy
   var resumed = false;     // resume() runs once per page load, whoever calls it
+  var BASE = window.SYNTHIGY_BASE || "";
+  function pathname() {
+    var p = location.pathname;
+    return BASE && p.indexOf(BASE) === 0 ? p.slice(BASE.length) || "/" : p;
+  }
 
   // ── stack ────────────────────────────────────────────────────────────────
 
@@ -214,7 +220,7 @@
   }
   // A step that lives on another page: point the stack at it and take the
   // tour off screen; that page's load resumes it.
-  function elsewhere(step) { return !!(step.page && !step.page.test(location.pathname)); }
+  function elsewhere(step) { return !!(step.page && !step.page.test(pathname())); }
   function park(step) {
     setStep(step.id);
     destroySilently();
@@ -310,7 +316,7 @@
 
     var step = t.steps[i];
     setStep(step.id);
-    if (step.page && !step.page.test(location.pathname)) return false;
+    if (step.page && !step.page.test(pathname())) return false;
 
     if (step.enter) { runEnter(t, i); return true; }
 

@@ -6,13 +6,23 @@
 #   PUBLIC_SCHEME http, or https behind a TLS proxy          (http)
 #   HOST_PATTERN  each app's host from {app} and {host}      ({app}.{host})
 #                 e.g. "{app}-{host}" for one wildcard cert on the sandbox
+#   ROUTING       host: one host per app (HOST_PATTERN)              (host)
+#                 path: all on PUBLIC_HOST, under /movies, /chat …,
+#                       the engine at the root — a tunnel with one name
 set -euo pipefail
 cd /app
 . docker/lib.sh
 
-host_for() { local h=${HOST_PATTERN//\{app\}/$1}; echo "${h//\{host\}/$PUBLIC_HOST}"; }
-url_for()  { echo "$PUBLIC_SCHEME://$(host_for "$1")"; }
+ROUTING=${ROUTING:-host}
 LANDING="$PUBLIC_SCHEME://$PUBLIC_HOST"
+host_for() { local h=${HOST_PATTERN//\{app\}/$1}; echo "${h//\{host\}/$PUBLIC_HOST}"; }
+url_for() {
+  if [ "$ROUTING" = path ]; then
+    case $1 in engine|console) echo "$LANDING" ;; *) echo "$LANDING/$1" ;; esac
+  else
+    echo "$PUBLIC_SCHEME://$(host_for "$1")"
+  fi
+}
 MOVIES=$(url_for movies); CHAT=$(url_for chat); PROJECTS=$(url_for projects)
 MUSIC=$(url_for music); ENGINE_PUBLIC=$(url_for engine); CONSOLE=$(url_for console)
 
@@ -47,6 +57,10 @@ sed -e "s#http://localhost:5174/#$MOVIES/#g" -e "s#http://localhost:5177/#$CHAT/
 cp shared/theme.css shared/chrome.js /srv/landing/
 cp music/brand/logo.svg /srv/landing/groove-harbor.svg
 
+if [ "$ROUTING" = path ]; then
+  node docker/router.mjs 80 /srv/landing movies=5174 music=5175 projects=5176 chat=5177 \
+    > >(sed -u "s/^/[router] /") 2>&1 &
+else
 # Caddy: one listener, routed by host name (the port is ignored), SSE unbuffered.
 bare() { local h=$1; h=${h#*://}; echo "${h%%:*}"; }
 proxy() { printf '\t@%s host %s\n\thandle @%s {\n\t\treverse_proxy 127.0.0.1:%s {\n\t\t\tflush_interval -1\n\t\t}\n\t}\n' "$1" "$(bare "$2")" "$1" "$3"; }
@@ -62,6 +76,7 @@ proxy() { printf '\t@%s host %s\n\thandle @%s {\n\t\treverse_proxy 127.0.0.1:%s 
   printf '\thandle {\n\t\trespond "No example lives at this host. Open %s" 404\n\t}\n}\n' "$LANDING"
 } > /etc/Caddyfile
 caddy run --config /etc/Caddyfile --adapter caddyfile > >(sed -u "s/^/[caddy] /") 2>&1 &
+fi
 
 cat <<EOF
 

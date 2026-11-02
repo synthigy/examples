@@ -63,6 +63,7 @@ not left half-working.
 | `PUBLIC_HOST` | `localhost:8080` | the host visitors use, with its port if any |
 | `PUBLIC_SCHEME` | `http` | `https` behind a proxy that terminates TLS |
 | `HOST_PATTERN` | `{app}.{host}` | each app's host; `{app}` is movies, chat, projects, music, engine or console |
+| `ROUTING` | `host` | `path` puts everything on `PUBLIC_HOST` (below) |
 | `SYNTHIGY_JAVA_OPTS` | `-Xmx768m` | the engine's JVM flags |
 
 On the sandbox, with one wildcard certificate for `*.sandbox.synthigy.com`
@@ -78,6 +79,37 @@ gives `ab12.sandbox.synthigy.com` for the landing page and
 one label deep, so the one certificate covers them all. The proxy in front
 only has to send every one of those names to the slot's port 80, with the
 `Host` header intact.
+
+### One host: `ROUTING=path`
+
+A tunnel that gives one name and no subdomains (free ngrok) cannot carry
+`movies.<host>`. With `ROUTING=path` everything lives on `PUBLIC_HOST`:
+
+| Path | What |
+|---|---|
+| `/` | the landing page |
+| `/movies/`, `/chat/`, `/projects/`, `/music/` | the examples |
+| `/console` | the engine's console — `admin` / `admin` |
+| everything else | the engine itself: `/oauth`, `/login`, `/data` |
+
+```bash
+docker run --rm -p 8080:80 -e ROUTING=path synthigy-examples      # http://localhost:8080
+# shared through a tunnel: PUBLIC_HOST is the tunnel's name
+docker run --rm -p 8080:80 -e ROUTING=path \
+           -e PUBLIC_HOST=<name>.ngrok-free.app -e PUBLIC_SCHEME=https synthigy-examples
+ngrok http 8080 --url https://<name>.ngrok-free.app
+```
+
+Caddy is replaced by `docker/router.mjs`. The examples are unchanged and
+still think they own a host's root: the router strips their prefix on the
+way in and adds it to what they send the browser — the URL-shaped spots in
+HTML and SSE (`href`, `src`, `action`, `@get`/`@post`, `location=`,
+`pushState`, the tools' config), `Location` headers and cookie paths. Their
+shared scripts read the prefix from `window.SYNTHIGY_BASE`, which the router
+sets. A page that builds a URL some other way needs the same treatment.
+
+The free ngrok plan shows every new browser a warning page first ("Visit
+Site", once per browser for a week) and allows 20,000 requests a month.
 
 The engine's session cookie is `Secure`, so outside `*.localhost` serve it
 over **https**: on plain http to any other host (a LAN address, say) the

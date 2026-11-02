@@ -31,12 +31,38 @@ const ownCSS = `
 .icon-btn { background: none; border: 0; padding: 2px; cursor: pointer; color: var(--ty-text-faint); border-radius: 5px; display: inline-flex; }
 .icon-btn:hover { color: var(--ty-text); background: var(--ty-surface-floating); }
 .icon-btn.danger:hover { color: var(--ty-color-danger); }
+.move-steps { display: none; }
 .bar { height: 6px; border-radius: 999px; background: var(--ty-surface-elevated); border: 1px solid var(--ty-border); overflow: hidden; display: flex; }
 .bar > span { height: 100%; }
 table.matrix { border-collapse: collapse; width: 100%; font-size: 0.86rem; }
 table.matrix th { text-align: left; padding: 10px 16px; }
 table.matrix td { padding: 10px 16px; border-top: 1px solid var(--ty-border-soft); }
 table.matrix tr.me td { background: var(--ty-bg-primary-soft); }
+/* A phone: one column. The header wraps and the cast scrolls sideways; the
+   sidebar, the project and its panel stack in the page's own scroll.
+   !important: Tailwind's CDN styles load after this sheet. */
+@media (max-width: 760px) {
+  .topbar { flex-wrap: wrap; padding: 10px 16px !important; gap: 10px 12px !important; }
+  #cast { order: 10; flex-basis: 100%; margin-left: 0 !important; overflow-x: auto; scrollbar-width: none; }
+  .page-fill { flex-direction: column; overflow: visible; }
+  .page-fill > aside { width: auto !important; border-right: 0; border-bottom: 1px solid var(--ty-border); overflow: visible !important; }
+  #main { flex-direction: column; flex: none !important; }
+  #main > main { overflow: visible !important; padding: 20px 16px 32px !important; }
+  #main > aside { width: auto !important; border-left: 0; border-top: 1px solid var(--ty-border); overflow: visible !important; }
+  .new-task { flex-wrap: wrap; }
+  .new-task ty-input { flex-basis: 100%; }
+  .new-task .new-assignee { flex: 1; width: auto !important; }
+  .board { grid-template-columns: 1fr !important; gap: 12px !important; }
+  .board section { min-height: 0 !important; }
+  .move-arrow { display: none; }
+  .icon-btn { padding: 8px; }
+  .move-steps { display: flex; gap: 4px; padding: 3px; border-radius: 8px; background: var(--ty-surface-canvas); border: 1px solid var(--ty-border-soft); }
+  .move-steps > * { flex: 1; text-align: center; font-size: 0.78rem; font-weight: 500; padding: 7px 4px; border-radius: 6px; white-space: nowrap; }
+  .move-steps button { background: none; border: 0; color: var(--ty-text-soft); cursor: pointer; font: inherit; }
+  .move-steps .on { background: var(--ty-color-primary); color: #111; font-weight: 600; }
+  footer { padding-left: 16px !important; padding-right: 16px !important; }
+  .footer-credit { display: none; }
+}
 `
 
 func (s *server) handleIndex(w http.ResponseWriter, r *http.Request) {
@@ -500,12 +526,12 @@ func renderBoard(v view, p gen.ProjectProjects) string {
 		`<p class="hint">` + esc(p.Description) + `</p></div>`)
 
 	// add a task: a write on the project
-	b.WriteString(`<div class="flex items-center gap-2" data-tour="new-task">
+	b.WriteString(`<div class="new-task flex items-center gap-2" data-tour="new-task">
   <ty-input size="sm" class="flex-1" placeholder="New task…" data-bind="newTitle" data-on:keydown="` + attr(`evt.key === 'Enter' && @post('/act/add-task')`) + `"></ty-input>` +
-		personSelect("", "Assignee", `$newAssignee = evt.detail.value || ''`, `style="width:160px"`) +
+		personSelect("", "Assignee", `$newAssignee = evt.detail.value || ''`, `class="new-assignee" style="width:160px"`) +
 		`<ty-button size="sm" flavor="primary" data-on:click="@post('/act/add-task')">` + icon("plus", `slot="start" size="sm"`) + `Add</ty-button></div>`)
 
-	b.WriteString(`<div class="grid grid-cols-3 gap-4 items-start" data-tour="board">`)
+	b.WriteString(`<div class="board grid grid-cols-3 gap-4 items-start" data-tour="board">`)
 	for _, st := range statuses {
 		var col []gen.ProjectTasks
 		for _, t := range tasks {
@@ -543,9 +569,20 @@ func renderCard(v view, t gen.ProjectTasks) string {
 		if to < 0 || to >= len(statuses) {
 			return ""
 		}
-		return `<button class="icon-btn" title="` + label + `" data-on:click="` +
+		return `<button class="icon-btn move-arrow" title="` + label + `" data-on:click="` +
 			attr(`@post('/act/move?task=`+t.Xid+`&to=`+statuses[to]+`')`) + `">` + icon(ic, `size="sm"`) + `</button>`
 	}
+	// A phone stacks the columns, so "left" and "right" mean nothing there:
+	// it gets the three statuses to tap instead (CSS shows one or the other).
+	steps := `<div class="move-steps">`
+	for i, to := range statuses {
+		if i == idx {
+			steps += `<span class="on">` + humanize(to) + `</span>`
+		} else {
+			steps += `<button data-on:click="` + attr(`@post('/act/move?task=`+t.Xid+`&to=`+to+`')`) + `">` + humanize(to) + `</button>`
+		}
+	}
+	steps += `</div>`
 	var b strings.Builder
 	b.WriteString(`<div class="` + cls + `" id="task-` + t.Xid + `">`)
 	b.WriteString(`<div class="flex items-start gap-2"><span class="flex-1 text-[0.9rem] font-medium">` + esc(t.Title) + `</span>`)
@@ -557,7 +594,7 @@ func renderCard(v view, t gen.ProjectTasks) string {
 	b.WriteString(move(idx-1, "left", "Move back") + move(idx+1, "right", "Move forward"))
 	b.WriteString(`<button class="icon-btn danger" title="Delete" data-on:click="` +
 		attr(`@post('/act/delete-task?task=`+t.Xid+`')`) + `">` + icon("trash", `size="sm"`) + `</button>`)
-	b.WriteString(`</div></div>`)
+	b.WriteString(`</div>` + steps + `</div>`)
 	return b.String()
 }
 

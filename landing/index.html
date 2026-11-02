@@ -201,6 +201,15 @@
       .refused em { display: none; }
       .topbar .pill { display: none; }
     }
+    /* ── the join code: big enough to scan off a projector ──────────────── */
+    .qr-open { flex-shrink: 0; }
+    .qr-modal { border: 0; padding: 0; background: transparent; max-width: none; max-height: none; }
+    .qr-modal::backdrop { background: rgb(0 0 0 / .82); }
+    .qr-card { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 28px 32px;
+               border-radius: 18px; background: #fff; color: #000; cursor: pointer; }
+    .qr-card canvas { width: min(72vh, 82vw); height: min(72vh, 82vw); image-rendering: pixelated; }
+    .qr-card p { margin: 0; font: 600 clamp(1rem, 2.6vh, 1.6rem)/1.3 var(--font-mono); word-break: break-all; text-align: center; }
+    .qr-card small { font-size: .85rem; color: #555; }
     @media (prefers-reduced-motion: reduce) {
       .diagram .pulse, .diagram .engine .ring, .mu-disc, .mc-msg.new, .mm-row.flash { animation: none; }
     }
@@ -218,7 +227,17 @@
       <a class="nav-link px-3 py-1.5 rounded-[6px] text-[0.88rem] font-medium max-[700px]:hidden" href="http://localhost:7887/console" title="The engine's console · admin / admin">Console</a>
     </nav>
     <span class="pill"><span class="live-dot"></span>one engine · four apps</span>
+    <ty-button class="qr-open max-[700px]:hidden" flavor="neutral" appearance="outlined" size="sm" title="A code to scan, for joining from a phone">
+      <ty-icon slot="start" size="sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/></svg></ty-icon>
+      Show QR</ty-button>
   </header>
+  <dialog class="qr-modal" aria-label="Scan to open these examples">
+    <div class="qr-card" title="Click or press Esc to close">
+      <canvas></canvas>
+      <p></p>
+      <small>Scan with your phone camera · click or Esc to close</small>
+    </div>
+  </dialog>
 
   <div class="page-scroll">
     <main>
@@ -438,6 +457,31 @@
         var r = rows[i++ % rows.length];
         r.classList.remove("flash"); void r.offsetWidth; r.classList.add("flash");
       }, 1800);
+    })();
+  </script>
+  <script>
+    // The join code, for the room: a presenter opens it on the projector and
+    // phones scan this page's own address. The encoder is fetched on the first
+    // open — most visitors never press the button.
+    (function () {
+      var btn = document.querySelector(".qr-open"), dlg = document.querySelector(".qr-modal");
+      if (!btn || !dlg) return;
+      var drawn = false;
+      function draw() {
+        var url = location.origin + "/";
+        dlg.querySelector("p").textContent = url.replace(/\/$/, "");
+        if (drawn) return;
+        var canvas = dlg.querySelector("canvas");
+        function paint() { drawn = true; new window.QRious({ element: canvas, value: url, size: 1024, level: "M", background: "#ffffff", foreground: "#000000" }); }
+        if (window.QRious) return paint();
+        var el = document.createElement("script");
+        el.src = "https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js";
+        el.onload = paint;
+        el.onerror = function () { dlg.querySelector("small").textContent = "Could not load the QR encoder — use the address above."; };
+        document.head.appendChild(el);
+      }
+      btn.addEventListener("click", function () { draw(); dlg.showModal(); });
+      dlg.addEventListener("click", function () { dlg.close(); });
     })();
   </script>
   <script src="/chrome.js"></script>

@@ -392,7 +392,7 @@
     if (scenarioLoad) return scenarioLoad;
     scenarioLoad = new Promise(function (resolve, reject) {
       var el = document.createElement("script");
-      el.src = "/scenario.js";
+      el.src = (window.SYNTHIGY_BASE || "") + "/scenario.js";
       el.onload = resolve;
       el.onerror = function () { scenarioLoad = null; reject(new Error("/scenario.js failed to load")); };
       document.head.appendChild(el);
