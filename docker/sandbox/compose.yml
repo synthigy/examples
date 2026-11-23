@@ -1,0 +1,80 @@
+# Local sandbox: Traefik in front, the agent that runs the demo slots, and a
+# Docker socket proxy between the agent and Docker. The slots themselves are
+# not services here: the agent creates them from the demo image.
+#
+#   cd docker/sandbox && docker compose up -d --build
+#   node test-client.mjs            # ask for a slot, print its URL
+#
+# The control engine is the one already running on this machine
+# (synthigy up, :7887) with the Sandbox dataset deployed. See README.md.
+name: sandbox
+
+services:
+  traefik:
+    image: traefik:v3.1.6
+    command:
+      - --entryPoints.web.address=:80
+      - --entryPoints.metrics.address=:8082
+      # Routes come from a file the agent writes, not from Docker labels:
+      # a slot's public host changes on every reset, a label cannot.
+      - --providers.file.directory=/dynamic
+      - --providers.file.watch=true
+      # Requests per slot: how the agent sees activity.
+      - --metrics.prometheus=true
+      - --metrics.prometheus.entryPoint=metrics
+      - --metrics.prometheus.addServicesLabels=true
+      - --log.level=WARN
+    ports:
+      - "8088:80"
+    volumes:
+      - dynamic:/dynamic:ro
+    networks: [edge, slots]
+    restart: unless-stopped
+
+  # The agent never gets the Docker socket itself (that is root on the host):
+  # this proxy lets through container operations and nothing else.
+  socket-proxy:
+    image: tecnativa/docker-socket-proxy:0.3.0
+    environment:
+      CONTAINERS: 1
+      POST: 1
+      ALLOW_START: 1
+      ALLOW_STOP: 1
+      ALLOW_RESTARTS: 1
+      IMAGES: 1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [control]
+    restart: unless-stopped
+
+  agent:
+    build: ./agent
+    environment:
+      SYNTHIGY_ENDPOINT: ${SYNTHIGY_ENDPOINT:-http://host.docker.internal:7887}
+      SYNTHIGY_CLIENT_ID: ${AGENT_CLIENT_ID:-sandbox-agent-local}
+      SYNTHIGY_CLIENT_SECRET: ${AGENT_CLIENT_SECRET:?set AGENT_CLIENT_SECRET in docker/sandbox/.env}
+      PROVIDER: ${PROVIDER:-local-1}
+      PUBLIC_SCHEME: ${PUBLIC_SCHEME:-http}
+      DOCKER: http://socket-proxy:2375
+      SLOT_NETWORK: sandbox_slots
+      SLOT_ENV_VOLUME: sandbox_slot-env
+      TRAEFIK_METRICS: http://traefik:8082/metrics
+    volumes:
+      - dynamic:/dynamic
+      - slot-env:/slots
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    networks: [control, slots]
+    depends_on: [socket-proxy, traefik]
+    restart: unless-stopped
+
+volumes:
+  dynamic:     # Traefik's routes, written by the agent
+  slot-env:    # one <slot>.env per slot: its current public host
+
+networks:
+  edge: {}
+  control: {}
+  # The slots' network has no way out: a demo cannot reach the internet.
+  slots:
+    internal: true

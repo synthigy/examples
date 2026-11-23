@@ -1,0 +1,820 @@
+{
+  "~:dataset": {
+    "~:name": "Sandbox",
+    "~:xid": "MWVfjMkYazNzPs7jYkVTHf"
+  },
+  "~:deployed": false,
+  "~:model": {
+    "~#synthigy.dataset.core.ERDModel": {
+      "~:clones": null,
+      "~:configuration": null,
+      "~:entities": {
+        "2Tv8RiMyNHvfuE8n1DQJaQ": {
+          "~#synthigy.dataset.core.ERDEntity": {
+            "~:active": true,
+            "~:attributes": [
+              {
+                "~#synthigy.dataset.core.ERDEntityAttribute": {
+                  "~:active": true,
+                  "~:configuration": {
+                    "~:values": [
+                      {
+                        "~:active": true,
+                        "~:euuid": "~u00451543-1df7-4461-ae25-4c94089d6034",
+                        "~:name": "INFO",
+                        "~:xid": "12w6hovsewTczkrEkXc3JT"
+                      },
+                      {
+                        "~:active": true,
+                        "~:euuid": "~ufae353e1-18cb-4ebb-beef-acb169947f1b",
+                        "~:name": "WARN",
+                        "~:xid": "Xyt9BBA9K3iExCeJRCumni"
+                      },
+                      {
+                        "~:active": true,
+                        "~:euuid": "~ud1d51574-1b54-4f31-afb1-55c56b23e024",
+                        "~:name": "ERROR",
+                        "~:xid": "SuqauGMK7wXNEF5NWYKZsq"
+                      }
+                    ]
+                  },
+                  "~:constraint": "optional",
+                  "~:euuid": "~ud26037ed-b5f1-40aa-b0b8-073a22c6fd36",
+                  "~:name": "level",
+                  "~:seq": 0,
+                  "~:type": "enum",
+                  "~:xid": "SyjMTswcVRgCqB9mW1q22y"
+                }
+              },
+              {
+                "~#synthigy.dataset.core.ERDEntityAttribute": {
+                  "~:active": true,
+                  "~:configuration": {
+                    "~:values": [
+                      {
+                        "~:active": true,
+                        "~:euuid": "~u92a65575-a57d-4896-86f9-a6bad33d8c7a",
+                        "~:name": "STARTED",
+                        "~:xid": "K7KTahG2XgM2Yq283DtcBK"
+                      },
+                      {
+                        "~:active": true,
+                        "~:euuid": "~u101a397c-ef16-40e5-9faf-54ebc5b58274",
+                        "~:name": "READY",
+                        "~:xid": "2zKyHucnrpcwSqSKYMR5RM"
+                      },
+                      {
+                        "~:active": true,
+                        "~:euuid": "~u99e7ad6c-2805-4b16-a5fb-d82d33b21a5e",
+                        "~:name": "REQUESTED",
+                        "~:xid": "L1HJBRiVq52S4uptcz1m3B"
+                      },
+                      {
+                        "~:active": true,
+                        "~:euuid": "~u3f2ae05c-98f4-4c9a-bff9-a0623f6a4e53",
+                        "~:name": "ASSIGNED",
+                        "~:xid": "8oQqmDsCSkcDCLgkDFAaan"
+                      },
+                      {
+                        "~:active": true,
+                        "~:euuid": "~ued36804e-59e1-492d-9e55-e1ffb54294a9",
+                        "~:name": "ACTIVITY",
+                        "~:xid": "WHwVLLgCKREmbb43aeQ2Xr"
+                      },
+                      {
+                        "~:active": true,
+                        "~:euuid": "~u59bea26a-7497-4384-8f57-300760b2d8a5",
+                        "~:name": "EXPIRED",
+                        "~:xid": "C5m2hz6LR3BtaRGqnWij4x"
+                      },
+                      {
+                        "~:active": true,
+                        "~:euuid": "~u033f47ed-4c9a-49eb-8380-dca90f65b60f",
+                        "~:name": "DESTROYED",
+                        "~:xid": "1QFtRrkXh6WVFhiMQSy89L"
+                      },
+                      {
+                        "~:active": true,
+                        "~:euuid": "~uea5d53f5-2eb5-46ec-8996-9ec85946b76a",
+                        "~:name": "FAILED",
+                        "~:xid": "VwYHhkZAPgfjUpD3QiAoYM"
+                      },
+                      {
+                        "~:active": true,
+                        "~:euuid": "~u403bd573-b2b5-408a-b48d-03237730def4",
+                        "~:name": "DEPLOYED",
+                        "~:xid": "8w3kxUCxi2jedayL55F8nP"
+                      },
+                      {
+                        "~:active": true,
+                        "~:euuid": "~u951fc9d1-68b3-4337-b1fe-c33daf93b78e",
+                        "~:name": "RESET",
+                        "~:xid": "KR3LiJLgYoskJNKghXKqQh"
+                      },
+                      {
+                        "~:active": true,
+                        "~:euuid": "~u288e9927-bceb-4f17-af25-8188dcad3add",
+                        "~:name": "STOPPED",
+                        "~:xid": "61URzvtWPhbbPmbLH7WFdN"
+                      }
+                    ]
+                  },
+                  "~:constraint": "mandatory",
+                  "~:euuid": "~u8f16bf54-d113-4cc8-806b-3cb44a395886",
+                  "~:name": "event",
+                  "~:seq": 1,
+                  "~:type": "enum",
+                  "~:xid": "JfpGG18JEQiSji1f5KqkJ1"
+                }
+              },
+              {
+                "~#synthigy.dataset.core.ERDEntityAttribute": {
+                  "~:active": true,
+                  "~:configuration": null,
+                  "~:constraint": "optional",
+                  "~:euuid": "~u3507f819-fe7a-4adf-bc20-59dc6de0487a",
+                  "~:name": "message",
+                  "~:seq": 2,
+                  "~:type": "string",
+                  "~:xid": "7YpBsgFkcMbGybPj4B54id"
+                }
+              },
+              {
+                "~#synthigy.dataset.core.ERDEntityAttribute": {
+                  "~:active": true,
+                  "~:configuration": null,
+                  "~:constraint": "optional",
+                  "~:euuid": "~ua8faa395-921f-41d7-ab40-12685e87e44b",
+                  "~:name": "data",
+                  "~:seq": 3,
+                  "~:type": "json",
+                  "~:xid": "MsF5fB3cndTPJcoLfmHZmL"
+                }
+              },
+              {
+                "~#synthigy.dataset.core.ERDEntityAttribute": {
+                  "~:active": true,
+                  "~:configuration": {
+                    "~:stamp": "~:modify"
+                  },
+                  "~:constraint": "optional",
+                  "~:euuid": "~u87791f8e-54e2-3837-abe1-48c01737fd03",
+                  "~:name": "Modified On",
+                  "~:seq": 4,
+                  "~:type": "timestamp",
+                  "~:xid": "HjGgk7NfRaFqUbq78NiPL6"
+                }
+              },
+              {
+                "~#synthigy.dataset.core.ERDEntityAttribute": {
+                  "~:active": true,
+                  "~:configuration": {
+                    "~:stamp": "~:modify"
+                  },
+                  "~:constraint": "optional",
+                  "~:euuid": "~ud6f374ae-0faf-3a4d-b4e9-9932cffc3b4e",
+                  "~:name": "Modified By",
+                  "~:seq": 5,
+                  "~:type": "user",
+                  "~:xid": "TYVseVpFMhUjnhdujqCbM7"
+                }
+              },
+              {
+                "~#synthigy.dataset.core.ERDEntityAttribute": {
+                  "~:active": true,
+                  "~:configuration": {
+                    "~:stamp": "~:create"
+                  },
+                  "~:constraint": "optional",
+                  "~:euuid": "~ucca43870-74f9-3958-a4c1-7cf5f66c6b10",
+                  "~:name": "Created On",
+                  "~:seq": 6,
+                  "~:type": "timestamp",
+                  "~:xid": "SGfHrZ8y4zPy1SA2vUuP6f"
+                }
+              },
+              {
+                "~#synthigy.dataset.core.ERDEntityAttribute": {
+                  "~:active": true,
+                  "~:configuration": {
+                    "~:stamp": "~:create"
+                  },
+                  "~:constraint": "optional",
+                  "~:euuid": "~u04325bce-ea5d-313f-bf7c-8227e6617661",
+                  "~:name": "Created By",
+                  "~:seq": 7,
+                  "~:type": "user",
+                  "~:xid": "1X4KWmbcdUhQjUJ9dYg9Ap"
+                }
+              }
+            ],
+            "~:claimed-by": null,
+            "~:clone": null,
+            "~:configuration": {
+              "~:rbac": {
+                "~:enabled": true
+              },
+              "~:rls": {
+                "~:enabled": true,
+                "~:guards": [
+                  {
+                    "~:conditions": [
+                      {
+                        "~:attribute": "1X4KWmbcdUhQjUJ9dYg9Ap",
+                        "~:type": "~:ref"
+                      }
+                    ],
+                    "~:id": "fnUwEHVcgbeGqKxRm76wra",
+                    "~:operation": {
+                      "~#set": [
+                        "~:read",
+                        "~:write"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "~:euuid": "~u0bdb37ce-8d81-46cb-a1e5-307a4a17950d",
+            "~:height": 251,
+            "~:name": "Sandbox Log",
+            "~:original": null,
+            "~:position": {
+              "~:x": 480,
+              "~:y": 480
+            },
+            "~:type": null,
+            "~:width": 156,
+            "~:xid": "2Tv8RiMyNHvfuE8n1DQJaQ"
+          }
+        },
+        "8ZavHwHgFuRPvbxASyfyKG": {
+          "~#synthigy.dataset.core.ERDEntity": {
+            "~:active": true,
+            "~:attributes": [
+              {
+                "~#synthigy.dataset.core.ERDEntityAttribute": {
+                  "~:active": true,
+                  "~:configuration": null,
+                  "~:constraint": "unique",
+                  "~:euuid": "~u0a80ce67-7aec-469d-928b-74a72465790f",
+                  "~:name": "slot",
+                  "~:seq": 0,
+                  "~:type": "string",
+                  "~:xid": "2JE28QTWKdzF7AFcsyS1H8"
+                }
+              },
+              {
+                "~#synthigy.dataset.core.ERDEntityAttribute": {
+                  "~:active": true,
+                  "~:configuration": null,
+                  "~:constraint": "optional",
+                  "~:euuid": "~uae9ef709-0c41-4841-b1b3-40e59da6b603",
+                  "~:name": "url",
+                  "~:seq": 1,
+                  "~:type": "string",
+                  "~:xid": "NZejPgoAqkQ4By89NijRXQ"
+                }
+              },
+              {
+                "~#synthigy.dataset.core.ERDEntityAttribute": {
+                  "~:active": true,
+                  "~:configuration": {
+                    "~:values": [
+                      {
+                        "~:active": true,
+                        "~:euuid": "~u2be26fb2-bb39-467c-8a1e-7f9eba1502c1",
+                        "~:name": "STARTING",
+                        "~:xid": "6RJg9M71EU42VbKDC5nCgx"
+                      },
+                      {
+                        "~:active": true,
+                        "~:euuid": "~u68bb8be7-b581-47df-b4ba-173ffdbfb999",
+                        "~:name": "READY",
+                        "~:xid": "Dw731fjmKFjMjkBhWKYLNL"
+                      },
+                      {
+                        "~:active": true,
+                        "~:euuid": "~u7d9906d6-e1f7-4f1c-9fa7-305b61368012",
+                        "~:name": "ASSIGNED",
+                        "~:xid": "GWYShXDXdKboWG82QgsVyK"
+                      },
+                      {
+                        "~:active": true,
+                        "~:euuid": "~u54833c1a-970c-41f8-9545-a0f174a66082",
+                        "~:name": "FAILED",
+                        "~:xid": "BSHe3QnktCqmCFM7aQ2Ptd"
+                      },
+                      {
+                        "~:active": true,
+                        "~:euuid": "~u9cbb4093-3798-492f-a492-b410bab8edc3",
+                        "~:name": "STOPPED",
+                        "~:xid": "LMXQvJv7kcQ7CpoMhF55te"
+                      },
+                      {
+                        "~:active": true,
+                        "~:euuid": "~uc316c849-940b-4265-b1f5-e2fed74dc840",
+                        "~:name": "RESETTING",
+                        "~:xid": "R6FB9rjRG7go3e2e7QeNGo"
+                      }
+                    ]
+                  },
+                  "~:constraint": "mandatory",
+                  "~:euuid": "~u6f6ecfd0-07c9-49c3-8711-1beaccd0c981",
+                  "~:name": "status",
+                  "~:seq": 2,
+                  "~:type": "enum",
+                  "~:xid": "Em6L1N4mYH7BMmveDUF2nC"
+                }
+              },
+              {
+                "~#synthigy.dataset.core.ERDEntityAttribute": {
+                  "~:active": true,
+                  "~:configuration": null,
+                  "~:constraint": "optional",
+                  "~:euuid": "~uff491e15-b63d-40d9-bf52-35e176981edb",
+                  "~:name": "docker_id",
+                  "~:seq": 3,
+                  "~:type": "string",
+                  "~:xid": "YXNv72d5ZeB37W7o2iu62W"
+                }
+              },
+              {
+                "~#synthigy.dataset.core.ERDEntityAttribute": {
+                  "~:active": true,
+                  "~:configuration": null,
+                  "~:constraint": "optional",
+                  "~:euuid": "~u4b138d09-9ccf-4564-a9ea-1e14feca629a",
+                  "~:name": "image",
+                  "~:seq": 4,
+                  "~:type": "string",
+                  "~:xid": "AGhoe6Ei4ZQrsJB2GpNLh7"
+                }
+              },
+              {
+                "~#synthigy.dataset.core.ERDEntityAttribute": {
+                  "~:active": true,
+                  "~:configuration": null,
+                  "~:constraint": "optional",
+                  "~:euuid": "~ufd18ea54-da7b-48cb-855b-bf55677483e7",
+                  "~:name": "assigned_at",
+                  "~:seq": 5,
+                  "~:type": "timestamp",
+                  "~:xid": "YFhu4wct1Yrnhi4RxRvdYi"
+                }
+              },
+              {
+                "~#synthigy.dataset.core.ERDEntityAttribute": {
+                  "~:active": true,
+                  "~:configuration": null,
+                  "~:constraint": "optional",
+                  "~:euuid": "~u9d86fcfa-4479-4667-9927-a0c40b6fe3f9",
+                  "~:name": "last_activity",
+                  "~:seq": 6,
+                  "~:type": "timestamp",
+                  "~:xid": "LTE1PNrMnLUhgsALQUzsfW"
+                }
+              },
+              {
+                "~#synthigy.dataset.core.ERDEntityAttribute": {
+                  "~:active": true,
+                  "~:configuration": null,
+                  "~:constraint": "optional",
+                  "~:euuid": "~u5bd680cd-3e13-4b37-8d6e-f205ad05c72b",
+                  "~:name": "expires_at",
+                  "~:seq": 7,
+                  "~:type": "timestamp",
+                  "~:xid": "CLkZch1chNg9LNT7EEFHB8"
+                }
+              },
+              {
+                "~#synthigy.dataset.core.ERDEntityAttribute": {
+                  "~:active": true,
+                  "~:configuration": {
+                    "~:stamp": "~:modify"
+                  },
+                  "~:constraint": "optional",
+                  "~:euuid": "~u76233acb-0fa4-36c6-8c6e-a1314a0bc9c4",
+                  "~:name": "Modified On",
+                  "~:seq": 8,
+                  "~:type": "timestamp",
+                  "~:xid": "Fb7VUqQG553QyRRLJnr6Kd"
+                }
+              },
+              {
+                "~#synthigy.dataset.core.ERDEntityAttribute": {
+                  "~:active": true,
+                  "~:configuration": {
+                    "~:stamp": "~:modify"
+                  },
+                  "~:constraint": "optional",
+                  "~:euuid": "~u0d72f657-7f6d-3254-b035-815eeefeca9f",
+                  "~:name": "Modified By",
+                  "~:seq": 9,
+                  "~:type": "user",
+                  "~:xid": "2fKkzgbjDEdQT66x24ysDG"
+                }
+              },
+              {
+                "~#synthigy.dataset.core.ERDEntityAttribute": {
+                  "~:active": true,
+                  "~:configuration": {
+                    "~:stamp": "~:create"
+                  },
+                  "~:constraint": "optional",
+                  "~:euuid": "~ubd33d7dd-0726-3dc1-a7b6-64521473a378",
+                  "~:name": "Created On",
+                  "~:seq": 10,
+                  "~:type": "timestamp",
+                  "~:xid": "QN5vdDLUm9WTTcsJYFVtQw"
+                }
+              },
+              {
+                "~#synthigy.dataset.core.ERDEntityAttribute": {
+                  "~:active": true,
+                  "~:configuration": {
+                    "~:stamp": "~:create"
+                  },
+                  "~:constraint": "optional",
+                  "~:euuid": "~ud4193cad-de5c-3ca3-ae32-32c5f3858d3e",
+                  "~:name": "Created By",
+                  "~:seq": 11,
+                  "~:type": "user",
+                  "~:xid": "TC4ycpNFyWGodE2pgo7w6M"
+                }
+              },
+              {
+                "~#synthigy.dataset.core.ERDEntityAttribute": {
+                  "~:active": true,
+                  "~:configuration": null,
+                  "~:constraint": "optional",
+                  "~:euuid": "~u01c1f95a-6bd5-4a87-9dc0-43a0f361cea9",
+                  "~:name": "assigned_to",
+                  "~:seq": 12,
+                  "~:type": "user",
+                  "~:xid": "1Db9zaeiggKvqvUzDxjggQ"
+                }
+              }
+            ],
+            "~:claimed-by": null,
+            "~:clone": null,
+            "~:configuration": {
+              "~:audit/persist": true,
+              "~:constraints": {
+                "~:unique": [
+                  [
+                    "2JE28QTWKdzF7AFcsyS1H8"
+                  ]
+                ]
+              },
+              "~:rbac": {
+                "~:enabled": true
+              },
+              "~:rls": {
+                "~:enabled": true,
+                "~:guards": [
+                  {
+                    "~:conditions": [
+                      {
+                        "~:attribute": "1Db9zaeiggKvqvUzDxjggQ",
+                        "~:type": "~:ref"
+                      }
+                    ],
+                    "~:id": "cYC6B6AL3jiAfr4j7KLpMe",
+                    "~:operation": {
+                      "~#set": [
+                        "~:read"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "~:euuid": "~u3d3cacaa-bab3-42a3-9430-8f6fe8d453d3",
+            "~:height": 371,
+            "~:name": "Sandbox Container",
+            "~:original": null,
+            "~:position": {
+              "~:x": 480,
+              "~:y": 120
+            },
+            "~:type": null,
+            "~:width": 211,
+            "~:xid": "8ZavHwHgFuRPvbxASyfyKG"
+          }
+        },
+        "FzKjMALpoZgmkucMqD6Bsi": {
+          "~#synthigy.dataset.core.ERDEntity": {
+            "~:active": true,
+            "~:attributes": [
+              {
+                "~#synthigy.dataset.core.ERDEntityAttribute": {
+                  "~:active": true,
+                  "~:configuration": null,
+                  "~:constraint": "unique+mandatory",
+                  "~:euuid": "~ue2908e7b-2a1d-4b7f-86ce-9c4766640021",
+                  "~:name": "name",
+                  "~:seq": 0,
+                  "~:type": "string",
+                  "~:xid": "UygCxNbzwYHZ7f2uR6CaNt"
+                }
+              },
+              {
+                "~#synthigy.dataset.core.ERDEntityAttribute": {
+                  "~:active": true,
+                  "~:configuration": null,
+                  "~:constraint": "mandatory",
+                  "~:euuid": "~u091e4b52-1e1d-49e5-8876-5049fd9c7d3c",
+                  "~:name": "domain",
+                  "~:seq": 1,
+                  "~:type": "string",
+                  "~:xid": "28JmUURkWUgRYdfqcqKjjZ"
+                }
+              },
+              {
+                "~#synthigy.dataset.core.ERDEntityAttribute": {
+                  "~:active": true,
+                  "~:configuration": {
+                    "~:values": [
+                      {
+                        "~:active": true,
+                        "~:euuid": "~u31778f0e-dee2-4ecc-b0b3-69ac842f2630",
+                        "~:name": "ACTIVE",
+                        "~:xid": "77Hf1guKhgSA6ihNRWJ7ou"
+                      },
+                      {
+                        "~:active": true,
+                        "~:euuid": "~u0fdc3f3d-9d86-40db-991f-6d9bfa830fd5",
+                        "~:name": "DRAINING",
+                        "~:xid": "2xbQKY79ArAmwuFYDa3CtU"
+                      },
+                      {
+                        "~:active": true,
+                        "~:euuid": "~u02ad5e3b-0077-41fd-9270-426e7a2a183d",
+                        "~:name": "OFFLINE",
+                        "~:xid": "1LB7wWkfx1nvJrwhoaofbr"
+                      }
+                    ]
+                  },
+                  "~:constraint": "optional",
+                  "~:euuid": "~u8ce18e63-1a51-47d6-b4c5-64254199baa8",
+                  "~:name": "status",
+                  "~:seq": 2,
+                  "~:type": "enum",
+                  "~:xid": "JQ19gfh3WC4tDq3ocjPzKZ"
+                }
+              },
+              {
+                "~#synthigy.dataset.core.ERDEntityAttribute": {
+                  "~:active": true,
+                  "~:configuration": null,
+                  "~:constraint": "optional",
+                  "~:euuid": "~u0d1e2f34-a0c0-4182-ae69-1b159156627d",
+                  "~:name": "pool_size",
+                  "~:seq": 4,
+                  "~:type": "int",
+                  "~:xid": "2cxCBfRuMsWLeaT6GZS8qS"
+                }
+              },
+              {
+                "~#synthigy.dataset.core.ERDEntityAttribute": {
+                  "~:active": true,
+                  "~:configuration": null,
+                  "~:constraint": "optional",
+                  "~:euuid": "~u05ab96e2-c112-4ac8-bc46-1d8189d93b36",
+                  "~:name": "image",
+                  "~:seq": 5,
+                  "~:type": "string",
+                  "~:xid": "1hcSKpDsxCZB8cmPGx5hjb"
+                }
+              },
+              {
+                "~#synthigy.dataset.core.ERDEntityAttribute": {
+                  "~:active": true,
+                  "~:configuration": null,
+                  "~:constraint": "optional",
+                  "~:euuid": "~ua91c5bc9-5fe4-4df8-b9d9-d58e91bc6305",
+                  "~:name": "idle_timeout_minutes",
+                  "~:seq": 6,
+                  "~:type": "int",
+                  "~:xid": "MtBo9evz2AQYjM2eLkgMSc"
+                }
+              },
+              {
+                "~#synthigy.dataset.core.ERDEntityAttribute": {
+                  "~:active": true,
+                  "~:configuration": null,
+                  "~:constraint": "optional",
+                  "~:euuid": "~uc83ade5b-65b6-4217-a125-2923a9f595c0",
+                  "~:name": "max_lifetime_minutes",
+                  "~:seq": 7,
+                  "~:type": "int",
+                  "~:xid": "Rj4jgxnDQEaaX5cgzuQN5m"
+                }
+              },
+              {
+                "~#synthigy.dataset.core.ERDEntityAttribute": {
+                  "~:active": true,
+                  "~:configuration": null,
+                  "~:constraint": "optional",
+                  "~:euuid": "~u183b6e8b-726e-4e87-97c9-eef2d75dc531",
+                  "~:name": "last_heartbeat",
+                  "~:seq": 8,
+                  "~:type": "timestamp",
+                  "~:xid": "3zZ4fNECAeWB69Qfve96u6"
+                }
+              },
+              {
+                "~#synthigy.dataset.core.ERDEntityAttribute": {
+                  "~:active": true,
+                  "~:configuration": {
+                    "~:stamp": "~:modify"
+                  },
+                  "~:constraint": "optional",
+                  "~:euuid": "~ud0617dd5-e2e2-378d-aac2-902e7f96e77b",
+                  "~:name": "Modified On",
+                  "~:seq": 9,
+                  "~:type": "timestamp",
+                  "~:xid": "SjSckmzZ2tvJu25HLxxMSS"
+                }
+              },
+              {
+                "~#synthigy.dataset.core.ERDEntityAttribute": {
+                  "~:active": true,
+                  "~:configuration": {
+                    "~:stamp": "~:modify"
+                  },
+                  "~:constraint": "optional",
+                  "~:euuid": "~u0deb619e-5798-3c0d-9ee3-126c8a6cef7b",
+                  "~:name": "Modified By",
+                  "~:seq": 10,
+                  "~:type": "user",
+                  "~:xid": "2ihA9foMEaETg8jEmjiAQz"
+                }
+              },
+              {
+                "~#synthigy.dataset.core.ERDEntityAttribute": {
+                  "~:active": true,
+                  "~:configuration": {
+                    "~:stamp": "~:create"
+                  },
+                  "~:constraint": "optional",
+                  "~:euuid": "~u14f6a574-00aa-39b0-ab0f-3a8990372491",
+                  "~:name": "Created On",
+                  "~:seq": 11,
+                  "~:type": "timestamp",
+                  "~:xid": "3b9FBDKe1mhHHP9gqbt3wv"
+                }
+              },
+              {
+                "~#synthigy.dataset.core.ERDEntityAttribute": {
+                  "~:active": true,
+                  "~:configuration": {
+                    "~:stamp": "~:create"
+                  },
+                  "~:constraint": "optional",
+                  "~:euuid": "~u719051ed-cfac-3902-b3e7-5f606a00e61c",
+                  "~:name": "Created By",
+                  "~:seq": 12,
+                  "~:type": "user",
+                  "~:xid": "F2MW8vTkP7PJtNpVvottsd"
+                }
+              },
+              {
+                "~#synthigy.dataset.core.ERDEntityAttribute": {
+                  "~:active": true,
+                  "~:configuration": null,
+                  "~:constraint": "mandatory",
+                  "~:euuid": "~u8aeddb30-c2f2-40a9-9bc9-b60525e37d6e",
+                  "~:name": "slot_prefix",
+                  "~:seq": 12,
+                  "~:type": "string",
+                  "~:xid": "JA2JmYMVDZsMF2yx6rX2Cm"
+                }
+              },
+              {
+                "~#synthigy.dataset.core.ERDEntityAttribute": {
+                  "~:active": true,
+                  "~:configuration": null,
+                  "~:constraint": "mandatory",
+                  "~:euuid": "~uf0e0652c-fc8a-4bf3-baeb-23feac0ce005",
+                  "~:name": "slot_from",
+                  "~:seq": 13,
+                  "~:type": "int",
+                  "~:xid": "WkBNaPNCx9kf4gnKoviX2U"
+                }
+              },
+              {
+                "~#synthigy.dataset.core.ERDEntityAttribute": {
+                  "~:active": true,
+                  "~:configuration": null,
+                  "~:constraint": "mandatory",
+                  "~:euuid": "~u4e8f30f0-b48d-4d66-b336-d7c33f04a5d5",
+                  "~:name": "slot_to",
+                  "~:seq": 14,
+                  "~:type": "int",
+                  "~:xid": "AhedjuENzs2fXyUNbrbX24"
+                }
+              },
+              {
+                "~#synthigy.dataset.core.ERDEntityAttribute": {
+                  "~:active": true,
+                  "~:configuration": null,
+                  "~:constraint": "optional",
+                  "~:euuid": "~u2c9402b8-2cfe-4e40-9cc8-602c4f5831c3",
+                  "~:name": "pool_ready",
+                  "~:seq": 15,
+                  "~:type": "int",
+                  "~:xid": "6WGpRgZbCN9uuX7vVtn2H8"
+                }
+              }
+            ],
+            "~:claimed-by": null,
+            "~:clone": null,
+            "~:configuration": {
+              "~:constraints": {
+                "~:unique": [
+                  [
+                    "UygCxNbzwYHZ7f2uR6CaNt"
+                  ]
+                ]
+              },
+              "~:rbac": {
+                "~:enabled": true
+              }
+            },
+            "~:euuid": "~u7960e105-0c0d-422c-87ee-6e61557b62ed",
+            "~:height": 443,
+            "~:name": "Sandbox Provider",
+            "~:original": null,
+            "~:position": {
+              "~:x": 80,
+              "~:y": 120
+            },
+            "~:type": null,
+            "~:width": 202,
+            "~:xid": "FzKjMALpoZgmkucMqD6Bsi"
+          }
+        }
+      },
+      "~:id-key": null,
+      "~:relations": {
+        "6RQpKgna3FmWyadgabXuoA": {
+          "~#synthigy.dataset.core.ERDRelation": {
+            "~:active": null,
+            "~:cardinality": "o2m",
+            "~:claimed-by": null,
+            "~:configuration": null,
+            "~:euuid": "~u2be63889-97cd-4925-92b3-84d2ed7a7ef5",
+            "~:from": "FzKjMALpoZgmkucMqD6Bsi",
+            "~:from-label": "provider",
+            "~:path": {
+              "~:coordinates": [
+                {
+                  "~:x": 50,
+                  "~:y": 520
+                }
+              ]
+            },
+            "~:to": "2Tv8RiMyNHvfuE8n1DQJaQ",
+            "~:to-label": "logs",
+            "~:xid": "6RQpKgna3FmWyadgabXuoA"
+          }
+        },
+        "GBoWMbmmhdT58giGYuLL3q": {
+          "~#synthigy.dataset.core.ERDRelation": {
+            "~:active": null,
+            "~:cardinality": "o2m",
+            "~:claimed-by": null,
+            "~:configuration": null,
+            "~:euuid": "~u7afb2d92-81f0-4c96-a330-b91fe3c87a28",
+            "~:from": "FzKjMALpoZgmkucMqD6Bsi",
+            "~:from-label": "provider",
+            "~:path": null,
+            "~:to": "8ZavHwHgFuRPvbxASyfyKG",
+            "~:to-label": "containers",
+            "~:xid": "GBoWMbmmhdT58giGYuLL3q"
+          }
+        },
+        "S5rFXyJY2Wv8PE4zmUsvVW": {
+          "~#synthigy.dataset.core.ERDRelation": {
+            "~:active": null,
+            "~:cardinality": "o2m",
+            "~:claimed-by": null,
+            "~:configuration": null,
+            "~:euuid": "~ucb21cb17-c8b3-4855-9037-0d111383b3a9",
+            "~:from": "8ZavHwHgFuRPvbxASyfyKG",
+            "~:from-label": "container",
+            "~:path": null,
+            "~:to": "2Tv8RiMyNHvfuE8n1DQJaQ",
+            "~:to-label": "logs",
+            "~:xid": "S5rFXyJY2Wv8PE4zmUsvVW"
+          }
+        }
+      },
+      "~:version": null
+    }
+  },
+  "~:name": "0.1.0",
+  "~:xid": "WeRWVvJpcoA8dKxa5sAP9b"
+}

@@ -1,0 +1,15 @@
+{
+  "name": "synthigy-sandbox-agent",
+  "private": true,
+  "type": "module",
+  "description": "Keeps a warm pool of demo slots, hands them out and resets them; state on the control engine.",
+  "scripts": {
+    "start": "node agent.mjs"
+  },
+  "dependencies": {
+    "@synthigy/sdk": "0.2.2"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
