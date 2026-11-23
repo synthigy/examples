@@ -9,12 +9,9 @@ movie (release_year > ?since:int=1980, limit ?limit:int=20, offset ?offset:int=0
   title (ilike ?q:string="%")
   release_year
   poster
-  _count
-    ratings:movie_ratings
-    actors:actors
-  _agg
-    ratings:movie_ratings
-      value: avg
+  rating_count: count(movie_ratings)
+  actor_count: count(actors)
+  avg_rating: avg(movie_ratings.value)
   ->genres
     xid
     name

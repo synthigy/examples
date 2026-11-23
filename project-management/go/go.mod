@@ -4,7 +4,7 @@ go 1.26
 
 require (
 	github.com/starfederation/datastar-go v1.2.2
-	github.com/synthigy/go v0.2.2
+	github.com/synthigy/go v0.5.0
 )
 
 require (

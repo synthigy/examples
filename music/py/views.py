@@ -408,8 +408,7 @@ def _artist_chips(artists) -> str:
 
 def album_row(a: dict, rank: int = 0) -> str:
     xid = a.get("xid")
-    count = a.get("_count") or {}
-    tracks = count.get("tracks", 0)
+    tracks = a.get("track_count") or 0
     plays = a.get("plays") or 0
     plays_title = f"{plays:,} plays"
     by = ", ".join(ar.get("name") or "" for ar in (a.get("artists") or [])[:3])

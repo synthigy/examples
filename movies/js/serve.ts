@@ -1103,6 +1103,14 @@ route("GET", /^\/(?<file>tools-rail|tour|scenario)\.js$/, async (req, res, { fil
   } catch { send(res, 404, "text/plain", "not found") }
 })
 
+// Where the tools' sign-in popup lands (@synthigy/tooling): a plain static
+// page at the origin's root, registered on the Synthigy Tools app.
+route("GET", "/synthigy-callback.html", async (req, res) => {
+  try {
+    send(res, 200, "text/html; charset=utf-8", await readFile(resolve(HERE, "..", "..", "shared", "synthigy-callback.html")))
+  } catch { send(res, 404, "text/plain", "not found") }
+})
+
 // The domain's tour scenario (examples/shared/scenario.js reads it), shared by
 // every port of this domain.
 route("GET", "/tour.json", async (req, res) => {

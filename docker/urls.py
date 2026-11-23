@@ -7,6 +7,7 @@ than at build time. Runs as the music BFF's client (a SUPERUSER).
 
 import argparse
 import os
+from urllib.parse import urlsplit
 
 import synthigy
 
@@ -42,10 +43,17 @@ def music(s):
     s["logo-url"] = f"{a.music}/brand/logo.svg"
 
 
+def origin(url: str) -> str:
+    u = urlsplit(url)
+    return f"{u.scheme}://{u.netloc}"
+
+
 def tools(s):
-    # The tools rail signs in from each example's page; the console's own
-    # tools come back to /console/tools/callback.
+    # The tools rail signs in from each example's page through a popup that
+    # returns to /synthigy-callback.html at the page's origin; the console's
+    # own tools come back to /console/tools/callback.
     callbacks = [f"{a.console}/console/tools/callback", f"{a.engine}/console/tools/callback"]
+    callbacks += [f"{origin(app)}/synthigy-callback.html" for app in a.apps]
     s["redirections"] = list(dict.fromkeys((s.get("redirections") or []) + callbacks + a.apps))
     s["logout-redirections"] = list(dict.fromkeys((s.get("logout-redirections") or []) + a.apps))
 

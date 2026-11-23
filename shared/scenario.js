@@ -15,41 +15,57 @@
   if (window.SynthigyScenario) return;
 
   var DRIVER = "https://cdnjs.cloudflare.com/ajax/libs/driver.js/1.8.0/";
-  var TAG = { model: "synthigy-data-modeling", console: "synthigy-data-console", logs: "synthigy-log-cockpit" };
-  var LABEL = { model: "modeler", console: "console", logs: "log cockpit" };
+  var LABEL = { model: "modeler", console: "data console", logs: "logs" };
 
   // ── tools: anchors, readiness ────────────────────────────────────────────
 
-  function host(key) { return document.querySelector(TAG[key]); }
+  // One <synthigy-tools> element (tools-rail.js) holds every tool, each in
+  // its own shadow root: <synthigy-tools-model>, -data, -files, -logs.
+  function tools() { return window.SYNTHIGY_TOOLS || {}; }
+  function outer() {
+    var el = tools().element ? tools().element() : document.querySelector("synthigy-tools");
+    return el && el.shadowRoot;
+  }
+  function host(key) {
+    var root = outer();
+    var name = tools().tool ? tools().tool(key) : key;
+    return root && name ? root.querySelector("synthigy-tools-" + name) : null;
+  }
+  // A selector starting "header:" is looked up in the tools' shared header
+  // (the open tool's tabs, Deploy); any other inside the tool itself.
   function find(key, sel) {
+    if (sel.indexOf("header:") === 0) {
+      var root = outer();
+      return isOpen(key) && root ? root.querySelector(sel.slice(7)) : null;
+    }
     var h = host(key);
     return h && h.shadowRoot ? h.shadowRoot.querySelector(sel) : null;
   }
 
-  // The console runs XSQL from its op chips; `.execute-btn` exists only on
-  // the mutate/SQL surfaces.
+  // Data runs an op from the ▷ mark in the gutter beside it; a read first,
+  // so a tour never runs a write.
   function consoleRunTarget() {
-    return find("console", ".execute-btn") || find("console", ".buffer-op:not(.buffer-op--batch)");
+    return find("console", ".cm-op-mark.read") || find("console", ".cm-op-mark");
   }
 
   var ANCHORS = {
     model: {
       canvas: [".modeling-container"],
       entity: [".entity-box", ".modeling-container"],
-      deploy: ['.action-btn[data-tooltip="Deploy"]', ".modeling-container"],
+      deploy: ["header:.sy-tools-deploy", ".modeling-container"],
     },
     console: {
-      tabs: [".query-tabs"],
-      run: [consoleRunTarget, ".buffer-ops"],
-      results: [".result-header", ".buffer-ops"],
+      tabs: ["header:.sy-tools-tabs", ".op-bar"],
+      run: [consoleRunTarget, ".op-bar"],
+      results: [".result-header", ".panel-right"],
     },
     logs: {
-      lenses: [".lc-lens-tabs"],
-      toolbar: [".lc-toolbar"],
-      rows: [".lc-stream", ".lens-table-wrap", ".lc-empty", ".lc-toolbar"],
+      lenses: ["header:.sy-tools-tabs", ".lens-filter-bar"],
+      toolbar: [".lens-timeline", ".lens-filter-bar"],
+      rows: [".lens-table-wrap", ".lens-timeline"],
     },
   };
-  var READY = { model: ".entity-box", console: ".query-tabs", logs: ".lc-lens-tabs" };
+  var READY = { model: ".entity-box", console: ".cm-op-mark", logs: ".lens-table-wrap" };
 
   function anchorFn(key, name, selector) {
     var list = selector ? [selector] : (ANCHORS[key][name] || ANCHORS[key][Object.keys(ANCHORS[key])[0]]);
@@ -62,26 +78,22 @@
     };
   }
 
-  // The tools' shared gate marks itself; only the Sign In state blocks a
-  // tour ("connecting…" resolves on its own, "can't reach" says so itself).
-  // Tooling before 0.1.14 renders only the Sign In screen (unmarked) and
-  // nothing while pending.
-  function gateStatus(key) {
-    var g = find(key, ".sy-gate");
-    if (g) return g.getAttribute("data-status");
-    return find(key, ".sy-login-mark") ? "login" : null;
+  // The tools' shared gate (Sign In, "connecting…", "can't reach") marks its
+  // state; it covers every tool at once, so `key` is only for symmetry.
+  function gateStatus() {
+    var root = outer();
+    var g = root && root.querySelector(".sy-gate");
+    return g ? g.getAttribute("data-status") : null;
   }
-  function isOpen(key) { var h = host(key); return !!(h && h.hasAttribute("open")); }
+  function isOpen(key) { return tools().shown ? tools().shown() === key : false; }
   function open(key) {
-    var tools = window.SYNTHIGY_TOOLS;
-    if (!isOpen(key) && tools && tools.open) tools.open(key);
+    if (!isOpen(key) && tools().open) tools().open(key);
   }
   var closingByTour = false;
   function close(key) {
-    var h = host(key);
-    if (!h) return;
+    if (!isOpen(key) || !tools().close) return;
     closingByTour = true;
-    try { h.removeAttribute("open"); } catch (e) { console.warn("[scenario] close threw", e); }
+    try { tools().close(); } catch (e) { console.warn("[scenario] close threw", e); }
     closingByTour = false;
   }
 
@@ -97,13 +109,13 @@
         html: "Add an attribute, rename a relation, split an entity — every edit is a tracked version you can compare and roll back. The database follows the diagram, never the other way round." },
       { id: "permissions-in-model", tool: "model", anchor: "deploy", title: "Models travel, and their permissions travel with them",
         html: "Export a model, deploy it on another instance — entities, relations and the IAM rules guarding them move as one piece."
-          + HINT("Deploy stays greyed out until something has changed since the last deploy.") },
+          + HINT("A deployed version is read only: save it as a new version, change that, then deploy it.") },
     ],
     console: [
       { id: "workspaces", tool: "console", anchor: "tabs", title: "The data layer is these files",
         html: "These tabs are the app's <code>.xsql</code> files — the same ones codegen turns into the typed SDK the pages call. No resolvers, no controllers, no ORM: the deployed model is already the API." },
       { id: "run", tool: "console", anchor: "run", title: "One query language, every client",
-        html: "Run it — this is the same <code>/data</code> call the app makes, and the same file the JS, Python, Go, Clojure and PHP SDKs generate typed clients from."
+        html: "Run it with the ▷ beside an op — this is the same <code>/data</code> call the app makes, and the same file the JS, Python, Go, Clojure and PHP SDKs generate typed clients from."
           + HINT("Reads are yours to play with. A <code>@purge</code> really deletes what it matches."),
         action: { label: "Run it", do: "run-query" }, wait: "console-ran" },
       { id: "results", tool: "console", anchor: "results", title: "The exact call your app makes",
@@ -113,7 +125,7 @@
       { id: "lenses", tool: "logs", anchor: "lenses", title: "One log, many lenses",
         html: "Everything the engine does lands in one store. Each lens is a view over it: traffic, sign-ins, dataset changes, the system itself." },
       { id: "window", tool: "logs", anchor: "toolbar", title: "Live, or any window back",
-        html: "Follow it live, or pick a time window and a limit. Filters narrow by level, user, client or request." },
+        html: "Follow it live, or move the timeline to any window back. The filters above narrow by entity, user, operation or level." },
       { id: "rows", tool: "logs", anchor: "rows", title: "The calls you just made are here",
         html: "Every request the demo sent — with its user, operation and timing. Open a row to see what it carried; a request id follows it through every line it wrote." },
     ],
@@ -126,8 +138,9 @@
       var header = find("console", ".result-header");
       if (!header) return null;
       var baseline = header.textContent;
+      // A run names its op and its status in the header (`@search rooms ✓`).
       var mo = new MutationObserver(function () {
-        if (header.textContent === baseline || !find("console", ".result-count")) return;
+        if (header.textContent === baseline || !find("console", ".result-status")) return;
         api.refresh();
         api.next();
       });
@@ -136,7 +149,16 @@
     },
   };
   var ACTIONS = {
-    "run-query": function () { var b = consoleRunTarget(); if (b) b.click(); },
+    // The gutter mark runs on mousedown (CodeMirror), not on click.
+    "run-query": function () {
+      var m = consoleRunTarget();
+      if (!m) return;
+      var r = m.getBoundingClientRect();
+      var o = { bubbles: true, composed: true, cancelable: true, button: 0,
+                clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
+      m.dispatchEvent(new MouseEvent("mousedown", o));
+      m.dispatchEvent(new MouseEvent("mouseup", o));
+    },
   };
 
   // ── scenario → tour.js definitions ───────────────────────────────────────
@@ -218,8 +240,10 @@
     else Tour.pop({ advance: true });
   }
 
-  // Waits for the tool's real content: "ready", "gated" (the Sign In screen:
-  // the stack stays put and the sign-in reload resumes it), or "empty".
+  // Waits for the tool's real content: "ready", "unreachable" or "empty".
+  // Behind the Sign In screen it keeps waiting: sign-in is a popup, so the
+  // page stays and the tour goes on once the visitor is in. Closing the tool
+  // (synthigy-tools:close) gives the wait up.
   var waiting = {};
   function whenReady(key, cb) {
     var token = {};
@@ -228,10 +252,9 @@
     (function poll() {
       if (waiting[key] !== token) return;
       var gate = gateStatus(key);
-      if (gate === "login") { delete waiting[key]; cb("gated"); return; }
       if (gate === "unreachable") { delete waiting[key]; cb("unreachable"); return; }
-      if (find(key, READY[key])) { delete waiting[key]; cb("ready"); return; }
-      if (++tries > 150) { delete waiting[key]; cb("empty"); return; }
+      if (!gate && find(key, READY[key])) { delete waiting[key]; cb("ready"); return; }
+      if (gate !== "login" && ++tries > 150) { delete waiting[key]; cb("empty"); return; }
       setTimeout(poll, 100);
     })();
   }
@@ -256,7 +279,6 @@
         var now = Tour.current();
         if (!at || !now || now.tour !== at.tour || now.step !== at.step) return;
         if (state === "ready") { Tour.push(lane); return; }
-        if (state === "gated") return;
         var s = Tour.stack();
         if (!(s.length === 1 && s[0].tour === "chip:" + key)) close(key);
         note(state === "unreachable"
@@ -477,8 +499,7 @@
     "padding:8px 16px;font:13px system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.45)}",
     /* driver.js turns pointer events off outside the spotlit element, which
        lives in a shadow root the page's CSS can't reach: keep the tools live. */
-    ".driver-active synthigy-data-modeling,.driver-active synthigy-data-console,",
-    ".driver-active synthigy-log-cockpit{pointer-events:auto}",
+    ".driver-active synthigy-tools{pointer-events:auto}",
   ].join("");
 
   function ensureStyle() {

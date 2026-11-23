@@ -95,7 +95,7 @@ async function deployedVersion(): Promise<{ xid: string; name: string | null } |
   const row = await client().get("Dataset", { xid: dataset }, {
     xid: null,
     versions: {
-      args: { _where: { deployed: { _eq: true } }, _order_by: { deployed_on: "desc" }, _limit: 1 },
+      args: { deployed: { _eq: true }, _order_by: { deployed_on: "desc" }, _limit: 1 },
       selections: { xid: null, name: null },
     },
   } as any) as any

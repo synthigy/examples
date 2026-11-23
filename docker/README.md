@@ -9,19 +9,22 @@ docker build -f docker/Dockerfile -t synthigy-examples .
 docker run --rm -p 8080:80 synthigy-examples
 ```
 
-Then open <http://localhost:8080>. Every `*.localhost` name resolves to your
-own machine in Chrome, Edge and Firefox, so nothing needs to go in
-`/etc/hosts`.
+Then open <http://localhost:8080>. Everything is on that one host
+(`ROUTING=path`, the default):
 
-| Host | What |
+| Path | What |
 |---|---|
-| `localhost:8080` | the landing page |
-| `movies.localhost:8080` | Movies (JavaScript) — starts empty; its guide deploys and imports |
-| `chat.localhost:8080` | Chat (Clojure) |
-| `projects.localhost:8080` | Project Management (Go) |
-| `music.localhost:8080` | Music (Python) — sign in as `admin` / `admin` |
-| `console.localhost:8080` | the engine's console — `admin` / `admin` |
-| `engine.localhost:8080` | the engine itself: sign-in, `/data`, `/oauth`, the tools' API |
+| `/` | the landing page |
+| `/movies/` | Movies (JavaScript) — starts empty; its guide deploys and imports |
+| `/chat/` | Chat (Clojure) |
+| `/projects/` | Project Management (Go) |
+| `/music/` | Music (Python) — sign in as `admin` / `admin` |
+| `/console` | the engine's console — `admin` / `admin` |
+| everything else | the engine itself: sign-in, `/data`, `/oauth`, the tools' API |
+
+With `ROUTING=host` each app gets its own host instead (`movies.localhost:8080`
+and so on; every `*.localhost` name resolves to your own machine in Chrome,
+Edge and Firefox).
 
 ## What is in it
 
@@ -30,7 +33,7 @@ own machine in Chrome, Edge and Firefox, so nothing needs to go in
 | Engine | the public `synthigy-sqlite` release jar (`SYNTHIGY_VERSION`, sha256-checked), on Temurin 21 |
 | Movies | the JavaScript port: the most complete one, with the guided deploy and import |
 | Chat, Project Management, Music | their only ports: Clojure (babashka), Go (compiled), Python |
-| Proxy | Caddy, routing by host name; SSE is never buffered |
+| Proxy | `docker/router.mjs` routing by path (Caddy by host name with `ROUTING=host`); SSE is never buffered |
 | Landing page | `landing/`, served as static files |
 
 The `synthigy` CLI is not in the image: its Linux build is not published.
@@ -62,15 +65,15 @@ not left half-working.
 |---|---|---|
 | `PUBLIC_HOST` | `localhost:8080` | the host visitors use, with its port if any |
 | `PUBLIC_SCHEME` | `http` | `https` behind a proxy that terminates TLS |
-| `HOST_PATTERN` | `{app}.{host}` | each app's host; `{app}` is movies, chat, projects, music, engine or console |
-| `ROUTING` | `host` | `path` puts everything on `PUBLIC_HOST` (below) |
+| `HOST_PATTERN` | `{app}.{host}` | with `ROUTING=host`, each app's host; `{app}` is movies, chat, projects, music, engine or console |
+| `ROUTING` | `path` | `path` puts everything on `PUBLIC_HOST` (below); `host` gives each app its own host from `HOST_PATTERN` |
 | `SYNTHIGY_JAVA_OPTS` | `-Xmx768m` | the engine's JVM flags |
 
 On the sandbox, with one wildcard certificate for `*.sandbox.synthigy.com`
 and a visitor slot `ab12`:
 
 ```bash
-docker run -e PUBLIC_HOST=ab12.sandbox.synthigy.com -e PUBLIC_SCHEME=https \
+docker run -e ROUTING=host -e PUBLIC_HOST=ab12.sandbox.synthigy.com -e PUBLIC_SCHEME=https \
            -e HOST_PATTERN='{app}-{host}' …
 ```
 
@@ -80,7 +83,7 @@ one label deep, so the one certificate covers them all. The proxy in front
 only has to send every one of those names to the slot's port 80, with the
 `Host` header intact.
 
-### One host: `ROUTING=path`
+### One host: `ROUTING=path` (the default)
 
 A tunnel that gives one name and no subdomains (free ngrok) cannot carry
 `movies.<host>`. With `ROUTING=path` everything lives on `PUBLIC_HOST`:
@@ -93,9 +96,9 @@ A tunnel that gives one name and no subdomains (free ngrok) cannot carry
 | everything else | the engine itself: `/oauth`, `/login`, `/data` |
 
 ```bash
-docker run --rm -p 8080:80 -e ROUTING=path synthigy-examples      # http://localhost:8080
+docker run --rm -p 8080:80 synthigy-examples      # http://localhost:8080
 # shared through a tunnel: PUBLIC_HOST is the tunnel's name
-docker run --rm -p 8080:80 -e ROUTING=path \
+docker run --rm -p 8080:80 \
            -e PUBLIC_HOST=<name>.ngrok-free.app -e PUBLIC_SCHEME=https synthigy-examples
 ngrok http 8080 --url https://<name>.ngrok-free.app
 ```

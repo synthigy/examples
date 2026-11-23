@@ -138,7 +138,7 @@ export function moviesPage({
           // Hidden by default — only shown once the user explicitly restores it,
           // remembered per-browser so it stays out of the way across reloads.
           // Docked into the footer's #footer-tools slot alongside the
-          // Model/Console/Logs rail (see layout.ts) instead of floating fixed.
+          // Model/Data/Files/Logs rail (see layout.ts) instead of floating fixed.
           // #footer-tools lives in <footer>, which this script — rendered
           // inside <main> — precedes in the DOM, so the slot doesn't exist
           // yet at parse time; wait for DOMContentLoaded like layout.ts does.
@@ -175,11 +175,11 @@ export function moviesPage({
 }
 
 export function movieRow(m: MovieList, { fresh = false, tour = false }: { fresh?: boolean; tour?: boolean } = {}) {
-  // Count + average come from the DB via _count/_agg (aliased "ratings") — no
+  // Count + average are operations in the query (count(...), avg(...)) — no
   // per-rating rows shipped to the BFF, no JS reduce. Detail view still pulls rows.
-  const count = m._count?.ratings ?? 0;
-  const actorCount = m._count?.actors ?? 0;
-  const avgVal = (m._agg?.ratings as any)?.value?.avg;
+  const count = m.rating_count ?? 0;
+  const actorCount = m.actor_count ?? 0;
+  const avgVal = m.avg_rating;
   const avg = avgVal != null ? Number(avgVal).toFixed(2) : null;
   const year = m.release_year;
   const genres = (m.genres ?? []).slice(0, 3);

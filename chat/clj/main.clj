@@ -228,9 +228,9 @@
          "window.dispatchEvent(new Event('chat-nav'))))")))
 
 (defn rooms-sidebar [user-key active rooms stats & [unread]]
-  ;; Message counts come from the activity SQL, which the guards scope, not
-  ;; from `_count`: an aggregate over a relation counts rows the user cannot
-  ;; read. Unread badges come from the tab's own re-read (`unread-counts`).
+  ;; Message counts come from the activity SQL, which the guards scope; member
+  ;; counts from `count(members)` in `@search rooms`. Unread badges come from
+  ;; the tab's own re-read (`unread-counts`).
   (let [uid (user-xid user-key)
         readable (into {} (map (juxt :room :messages)) stats)
         total (reduce + 0 (vals unread))]
@@ -249,7 +249,7 @@
           (when (pos? (get unread (:xid r) 0))
             [:ty-tag {:size "xs" :flavor "danger" :title "unread"} (str (get unread (:xid r)))])]
          [:span.room-stats.flex.items-center.gap-2.t11.ty-text--
-          [:span {:title "members"} (icon "users" :size "xs") " " (get-in r [:_count :members] 0)]
+          [:span {:title "members"} (icon "users" :size "xs") " " (:member_count r 0)]
           [:span {:title "messages you can read"} (icon "chat" :size "xs") " " (readable (:name r) 0)]]]
         [:span.room-access (access-chip (access uid r))]])
      (when (empty? rooms)
@@ -1012,6 +1012,10 @@ window.CHAT_TOUR_ACTIONS = { 'open-peer': function () { chatOpen('peer', 40) },
                                                                                           seq (str/join "&") (str "&")))}}
                             :else {:status 503 :headers {"Content-Type" "text/plain; charset=utf-8"}
                                    :body "No chat cast on this engine yet: run `bb setup`, then restart the BFF."})
+    ;; where the tools' sign-in popup lands (@synthigy/tooling)
+    [:get "/synthigy-callback.html"] {:status 200
+                                      :headers {"Content-Type" "text/html; charset=utf-8"}
+                                      :body (slurp (shared-asset "synthigy-callback.html"))}
     [:get "/tools-rail.js"]  (serve-js "tools-rail.js")
     [:get "/scenario.js"]    (serve-js "scenario.js")
     [:get "/tour.js"]        (serve-js "tour.js")

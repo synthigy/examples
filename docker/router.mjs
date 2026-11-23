@@ -10,8 +10,10 @@
 // what they send the BROWSER — the URL-shaped spots in HTML and SSE (href,
 // src, action, @get/@post, location=, pushState, the tools' config strings),
 // `Location` and cookie paths — and tells their shared scripts the prefix
-// (window.SYNTHIGY_BASE, and the tools' SYNTHIGY_REDIRECT_URI). The apps themselves are unchanged and still run
-// on their own host in the default routing.
+// (window.SYNTHIGY_BASE). The tools sign in through a popup that returns to
+// /synthigy-callback.html at the origin, which is the landing directory's
+// copy here. The apps themselves are unchanged and still run on their own
+// host in the default routing.
 //
 //   node docker/router.mjs <port> <landing dir> name=port …
 
@@ -114,11 +116,8 @@ function proxy(req, res, target, app) {
       ur.on("data", (c) => { body += c })
       ur.on("end", () => {
         body = rewrite(body, app.base)
-        // The tools rail signs in back to the page's origin by default, which
-        // here is the landing page; send it back to this example instead (its
-        // registered redirect, see urls.py).
         const base = JSON.stringify(app.base)
-        const tag = `<script>window.SYNTHIGY_BASE=${base};window.SYNTHIGY_REDIRECT_URI=location.origin+${base};${NGROK_FETCH}</script>`
+        const tag = `<script>window.SYNTHIGY_BASE=${base};${NGROK_FETCH}</script>`
         res.end(/<head[^>]*>/i.test(body) ? body.replace(/<head[^>]*>/i, (m) => m + tag) : body)
       })
     } else {

@@ -97,7 +97,7 @@ code {
 footer { color: var(--ty-text-faint); }
 .footer-credit { color: var(--ty-text-faint); }
 
-/* ── footer tool dock (tools-rail's Model/Console/Logs, event console
+/* ── footer tool dock (tools-rail's Model/Data/Files/Logs, event console
    toggle) — overrides tools-rail.js's own injected .syn-tools-dock rule
    (position:fixed, vertical stack) with a scoped selector so it wins
    regardless of stylesheet load order, no !important needed. ─────────── */
@@ -448,9 +448,7 @@ ty-tag[flavor="rating"] { --tag-bg: oklch(0.26 0.035 92); --tag-color: oklch(0.8
 }
 /* driver.js disables pointer events on everything but the spotlit element,
    and its class cannot reach into a tool's shadow root: keep the tools live. */
-.driver-active synthigy-data-modeling,
-.driver-active synthigy-data-console,
-.driver-active synthigy-log-cockpit { pointer-events: auto; }
+.driver-active synthigy-tools { pointer-events: auto; }
 @media (prefers-reduced-motion: reduce) {
   .driver-fade .driver-popover, .driver-fade .driver-overlay { animation: none; }
 }

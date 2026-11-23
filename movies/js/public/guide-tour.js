@@ -257,7 +257,7 @@
           + '<div class="tour-actions">'
           + '<ty-button size="sm" flavor="primary" appearance="outlined" data-act="open-model">Open the modeler</ty-button>'
           + '</div>'
-          + '<p class="tour-hint">In the modeler (signed in as <code>admin</code> / <code>admin</code>): the cube at the bottom opens <strong>Movies Example</strong>; add an attribute to Movie, then deploy. Close the modeler and the tour picks up here.</p>',
+          + '<p class="tour-hint">In the modeler (signed in as <code>admin</code> / <code>admin</code>) <strong>Movies Example</strong> opens as deployed, read only: save it as a new version (the lock beside its version), add an attribute to Movie, then deploy. Close the modeler and the tour picks up here.</p>',
       },
     },
     {

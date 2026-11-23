@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 # Every container start: a fresh copy of the seeded database, the engine, every
-# example, the landing page, and Caddy in front routing by host name.
+# example, the landing page, and a router in front (by path, or by host name).
 #
 #   PUBLIC_HOST   the host visitors use, with port if any   (localhost:8080)
 #   PUBLIC_SCHEME http, or https behind a TLS proxy          (http)
 #   HOST_PATTERN  each app's host from {app} and {host}      ({app}.{host})
 #                 e.g. "{app}-{host}" for one wildcard cert on the sandbox
-#   ROUTING       host: one host per app (HOST_PATTERN)              (host)
-#                 path: all on PUBLIC_HOST, under /movies, /chat …,
-#                       the engine at the root — a tunnel with one name
+#   ROUTING       path: all on PUBLIC_HOST, under /movies, /chat …,   (path)
+#                       the engine at the root
+#                 host: one host per app (HOST_PATTERN), Caddy in front
 set -euo pipefail
 cd /app
 . docker/lib.sh
 
-ROUTING=${ROUTING:-host}
+ROUTING=${ROUTING:-path}
 LANDING="$PUBLIC_SCHEME://$PUBLIC_HOST"
 host_for() { local h=${HOST_PATTERN//\{app\}/$1}; echo "${h//\{host\}/$PUBLIC_HOST}"; }
 url_for() {
@@ -54,7 +54,7 @@ sed -e "s#http://localhost:5174/#$MOVIES/#g" -e "s#http://localhost:5177/#$CHAT/
     -e "s#http://localhost:5176/#$PROJECTS/#g" -e "s#http://localhost:5175/#$MUSIC/#g" \
     -e "s#http://localhost:7887/console#$CONSOLE/console#g" \
     landing/index.html > /srv/landing/index.html
-cp shared/theme.css shared/chrome.js /srv/landing/
+cp shared/theme.css shared/chrome.js shared/synthigy-callback.html /srv/landing/
 cp music/brand/logo.svg /srv/landing/groove-harbor.svg
 
 if [ "$ROUTING" = path ]; then

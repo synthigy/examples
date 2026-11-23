@@ -35,7 +35,7 @@ async function resolveActors(xids: string[]): Promise<void> {
   const missing = xids.filter((x) => !actorNames.has(x))
   if (!missing.length) return
   try {
-    const rows = await client().search("User", { _where: { xid: { _in: missing } } } as any, { xid: null, name: null }) as any[]
+    const rows = await client().search("User", { xid: { _in: missing } } as any, { xid: null, name: null }) as any[]
     for (const r of rows ?? []) actorNames.set(r.xid, r.name ?? r.xid.slice(0, 8))
   } catch (e: any) {
     console.warn("[movie-history] actor lookup failed:", e?.message)

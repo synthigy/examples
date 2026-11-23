@@ -9,8 +9,8 @@
 #         and generate their typed ops; its database is kept as a snapshot
 # final – base + what build produced; every container starts from the snapshot
 
-ARG SYNTHIGY_VERSION=v0.3.1
-ARG SYNTHIGY_SHA256=6de235b5f1a04b2b0abd3a4ab72b3d94c7cd15cdfdca633277792dfe13e857d3
+ARG SYNTHIGY_VERSION=v0.5.5
+ARG SYNTHIGY_SHA256=2262b271a77c5e3151e31b24be6515109ddcf343d4d51e160c554ca84717fd97
 ARG BABASHKA_VERSION=1.13.226
 
 FROM node:22.18.0-bookworm-slim AS node

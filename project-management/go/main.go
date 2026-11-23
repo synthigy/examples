@@ -119,6 +119,8 @@ func handleShared(name string) http.HandlerFunc {
 	ctype := "application/javascript; charset=utf-8"
 	if strings.HasSuffix(name, ".css") {
 		ctype = "text/css; charset=utf-8"
+	} else if strings.HasSuffix(name, ".html") {
+		ctype = "text/html; charset=utf-8"
 	}
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", ctype)
@@ -264,6 +266,8 @@ func main() {
 	mux.HandleFunc("/tour.js", handleShared("tour.js"))
 	mux.HandleFunc("/theme.css", handleShared("theme.css"))
 	mux.HandleFunc("/chrome.js", handleShared("chrome.js"))
+	// where the tools' sign-in popup lands (@synthigy/tooling)
+	mux.HandleFunc("/synthigy-callback.html", handleShared("synthigy-callback.html"))
 	mux.HandleFunc("/tour.json", handleTourJSON)
 	mux.Handle("/vendor/tooling/", http.StripPrefix("/vendor/tooling/",
 		http.FileServer(http.Dir(filepath.Join(sharedDir(), "vendor", "tooling")))))

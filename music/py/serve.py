@@ -132,6 +132,13 @@ def _err_toast(e: Exception):
 
 # ── shared demo assets (tools rail + guided tour) ─────────────────────────
 
+@app.get("/synthigy-callback.html")
+def synthigy_callback():
+    # Where the tools' sign-in popup lands (@synthigy/tooling): a plain static
+    # page at the origin's root, registered on the Synthigy Tools app.
+    return FileResponse(SHARED_DIR / "synthigy-callback.html", media_type="text/html")
+
+
 @app.get("/tools-rail.js")
 def tools_rail_js():
     return FileResponse(SHARED_DIR / "tools-rail.js",

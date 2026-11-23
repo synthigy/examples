@@ -259,12 +259,12 @@ export function layout({ title, user, content, stream, fill }: LayoutProps) {
   ${sharePanel()}
 
   <script>
-    window.SYNTHIGY_TOOLS = { endpoint: "${ENDPOINT}", xsql: ["/xsql/movies.xsql", "/xsql/actors.xsql"]${BUNDLE_CFG} };
+    window.SYNTHIGY_TOOLS = { endpoint: "${ENDPOINT}", xsql: ["/xsql/movies.xsql", "/xsql/actors.xsql"], dataset: "Movies Example"${BUNDLE_CFG} };
     window.SYNTHIGY_TOUR = "/tour.json";
   </script>
   <script src="/tools-rail.js"></script>
   <script>
-    // tools-rail.js builds its dock (Model/Console/Logs) as a plain,
+    // tools-rail.js builds its dock (Model/Data/Files/Logs) as a plain,
     // non-shadow-DOM element appended to <body> — re-parent it into the
     // footer instead of floating fixed over page content. Its opened PANELS
     // stay full-viewport overlays regardless (that's load-bearing: see

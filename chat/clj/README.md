@@ -42,7 +42,7 @@ The other examples cover roles on projects (project-management), history and liv
 | Record-scoped subscriptions | **woke N×** in the header: post into a room and only its readers' counters move | `watch-list` with `:records` (the rooms) + `:track-rows`, `:entity-track false` |
 | Analytics under the same guards | the activity panel: one SQL template, each user's own numbers, live | `@sql-template activity` in [`chat.xsql`](../xsql/chat.xsql) |
 | Codegen and batching | `chat.ops.room/overview` fetches rooms and activity in one request | `@batch overview` |
-| Counts in the database | members per room | `_count` in `@search rooms` |
+| Counts in the database | members per room | `member_count: count(members)` in `@search rooms` |
 | History | the clock on a message shows its edits; deleted messages are recovered | `/history` (`history-events`, `history-get-at`) |
 | Tools rail and tour | the "Synthigy tools" tray, bottom left: model (opens Synthigy Chat), console (with `chat.xsql`), logs; "Take the tour" | `examples/shared/` |
 

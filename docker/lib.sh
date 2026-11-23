@@ -12,14 +12,16 @@ mkdir -p "$LOGS"
 export SYNTHIGY_ENCRYPTION_MASTER_KEY
 SYNTHIGY_ENCRYPTION_MASTER_KEY=$(cat /app/docker/engine.key 2>/dev/null || true)
 
-# Every module the jar registers, set up (first run creates the database) and
-# started. Not synthigy.supervisor/serve!, what the CLI runs: that one waits
-# for the CLI's portal to drive it over stdio. :synthigy/bare-server is the
-# data-only profile, which refuses to run beside the full server.
-ENGINE_BOOT="(require 'patcho.lifecycle 'synthigy.server 'synthigy.server.console)
-(def modules (remove #{:synthigy/bare-server} (patcho.lifecycle/registered-modules)))
-(doseq [m modules] (patcho.lifecycle/setup! m))
-(doseq [m modules] (patcho.lifecycle/start! m))
+# Every module the jar registers, started by synthigy.boot/start!, the start
+# the CLI's supervisor runs: it starts the dataset first, which levels the
+# shipped models (User's Display Name, the labels the tools read), then every
+# module. Not synthigy.supervisor/serve! itself: that one waits for the CLI's
+# portal to drive it over stdio. A module registers when its namespace loads,
+# so Files (synthigy.files) is required here by name, as the CLI's start list
+# would. :synthigy/bare-server is the data-only profile, which refuses to run
+# beside the full server.
+ENGINE_BOOT="(require 'patcho.lifecycle 'synthigy.boot 'synthigy.server 'synthigy.server.console 'synthigy.files)
+(synthigy.boot/start! (remove #{:synthigy/bare-server} (patcho.lifecycle/registered-modules)))
 @(promise)"
 
 engine_start() {
