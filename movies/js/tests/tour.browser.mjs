@@ -40,8 +40,8 @@ async function login(page) {
   if (await form.count().catch(() => 0) === 0) return   // session still good
   await page.fill("#username", USER)
   await page.fill("#password", PASS)
-  await page.click("form button")
-  await page.waitForURL((u) => !u.toString().includes("/oauth/"), { timeout: 25000 })
+  await page.click("form button[type=submit]")
+  await page.waitForURL((u) => u.origin === new URL(BASE).origin && !u.pathname.startsWith("/login/"), { timeout: 25000 })
   await passInterstitial(page)
 }
 

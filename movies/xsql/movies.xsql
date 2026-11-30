@@ -28,9 +28,7 @@ movie (xid = ?xid:string)
     xid
     value
     created_on
-    ->created_by
-      xid
-      name
+    created_by
   ->genres
     xid
     name

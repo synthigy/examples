@@ -108,6 +108,16 @@ footer { color: var(--ty-text-faint); }
   flex-wrap: wrap; max-width: 100%;
 }
 #footer-tools .syn-tools-hint { display: none; } /* "@synthigy/tooling" caption — redundant once docked, footer already says who built this */
+/* Docked, the chips wear the theme and sit flat, a size down (as in shared/theme.css) */
+#footer-tools {
+  --syn-dock-bg: var(--ty-surface-content); --syn-dock-bg-hover: var(--ty-surface-elevated);
+  --syn-dock-fg: var(--ty-text); --syn-dock-muted: var(--ty-text-faint);
+  --syn-dock-border: var(--ty-border); --syn-dock-divider: var(--ty-border-soft);
+  --syn-dock-shadow: none; --syn-dock-font: var(--font-body);
+}
+#footer-tools .syn-tools-btn { padding: 5px 12px 5px 7px; font-size: 12.5px; gap: 7px; }
+#footer-tools .syn-tools-btn .g { width: 18px; height: 18px; font-size: 11px; }
+#footer-tools .syn-tools-tour { padding: 0 10px 0 8px; font-size: 10.5px; }
 
 .hero-text, .card-text, .note-list, .rating-rater-name, .form-label { color: var(--ty-text-soft); }
 .card-icon, .counter-icon, .detail-score-inline ty-icon, .form-required, .cast-count { color: var(--ty-color-primary); }
@@ -493,9 +503,6 @@ ty-tag[flavor="rating"] { --tag-bg: oklch(0.26 0.035 92); --tag-color: oklch(0.8
   .detail-poster { width: 92px; height: 134px; }
   .detail-poster.movie-poster-fallback { font-size: 26px; }
   .detail-head > .cast-avatar { width: 56px; height: 56px; font-size: 17px; }
-  /* The rate input carries the Submit button in its `end` slot; at 110px the
-     two collide. Let the field take the row. */
-  .rate-form ty-input { flex: 1 1 100%; }
   .rate-form .rate-form-label { margin-right: 0; }
 
   /* The meta row wraps on a phone, and a wrapped "·" ends up dangling at the
@@ -579,3 +586,19 @@ ty-tag[flavor="rating"] { --tag-bg: oklch(0.26 0.035 92); --tag-color: oklch(0.8
 .chart-line { fill: none; stroke: var(--ty-color-primary); stroke-width: 2; stroke-linejoin: round; }
 .chart-hit  { fill: transparent; }
 .chart-hit:hover { fill: var(--ty-color-primary); }
+
+/* ── Rating picker: half stars, 0.5–5 ──────────────────────────────────── */
+.star-picker { position: relative; display: inline-flex; line-height: 0; cursor: pointer; }
+.star-row { display: inline-flex; gap: 3px; white-space: nowrap; }
+.star-row ty-icon, .star-row svg { width: 22px !important; height: 22px !important; font-size: 22px; }
+.star-row--full svg { fill: currentColor; }
+.star-row--empty { color: var(--ty-border); }
+.star-row--full { color: var(--ty-color-primary); }
+.star-fill { position: absolute; inset: 0 auto 0 0; overflow: hidden; transition: width 90ms ease-out; pointer-events: none; }
+.star-hits { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(10, 1fr); }
+.star-hit { all: unset; cursor: pointer; }
+.star-hit:focus-visible { outline: 2px solid var(--ty-color-primary); outline-offset: 2px; border-radius: 3px; }
+.star-value { min-width: 2.2em; font-weight: 600; color: var(--ty-text); }
+.form-error { color: var(--ty-color-danger); font-size: 0.84rem; }
+@media (prefers-reduced-motion: reduce) { .star-fill { transition: none; } }
+.model-toast--error { border-color: var(--ty-color-danger); }

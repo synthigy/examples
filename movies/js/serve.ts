@@ -71,6 +71,7 @@ import { bindDemoBus, broadcast } from "./lib/presence.ts"
 import { startCrowd, onCrowd } from "./lib/crowd.ts"
 import { movieFields, extraFields, extraValues, coerce, onMovieModelChange, watchMovieModel } from "./lib/movie-model.ts"
 import { movieHistory, movieStateBefore } from "./lib/movie-history.ts"
+import { checkMovie, checkRating } from "./lib/validate.ts"
 
 // Append one line to the in-page event console (#debug-log on /movies).
 // Each line is class-tagged so the CSS can color-code by event kind
@@ -98,7 +99,7 @@ function classifyEvent(type: string) {
 
 import { landingPage } from "./views/landing.ts"
 import { guidePage } from "./views/guide.ts"
-import { moviesPage, movieRow, searchMeta, moviesPagerInner, actorChip, ACTOR_PICKER_PAGE, movieDetailPage, movieDetailCard, dashboardPage, yearCharts, extrasPanel, historyPanel, type DetailSide } from "./views/movies.ts"
+import { moviesPage, movieRow, searchMeta, moviesPagerInner, actorChip, ACTOR_PICKER_PAGE, movieModal, movieDetailPage, movieDetailCard, dashboardPage, yearCharts, extrasPanel, historyPanel, type DetailSide } from "./views/movies.ts"
 import { actorsPage, actorRow, actorDetailPage, actorDetailCard } from "./views/actors.ts"
 
 // Returns "stale-session" when the SDK error implies the cached
@@ -385,6 +386,38 @@ route("GET", /^\/movies\/(?<xid>[A-Za-z0-9_-]+)$/, async (req, res, { xid }) => 
   }
   if (!movie) return send(res, 404, "text/html", "<h1>Not found</h1>")
   send(res, 200, "text/html", movieDetailPage({ user: sess?.user, movie, actors, genres, side }))
+})
+
+// Edit — GET /movies/:xid/edit. The modal is rendered from a read made NOW,
+// not from the page load: the detail card follows the watch, and a form
+// opened later must show what the card shows. Patching the signals after the
+// element wins over the form's own data-signals.
+route("GET", /^\/movies\/(?<xid>[A-Za-z0-9_-]+)\/edit$/, async (req, res, { xid }) => {
+  if (!getSession(req)) return sseRun(res, `window.location='/login?returnTo=${encodeURIComponent("/movies/" + xid)}'`)
+  try {
+    const [movie, actors, genres] = await Promise.all([
+      Movie.detail({ xid }, as(req)),
+      MovieActor.list({ limit: ACTOR_PICKER_PAGE, offset: 0 }, as(req)),
+      MovieGenre.list({ limit: 100 }, as(req)),
+    ])
+    if (!movie) return sseRun(res, "location.reload()")
+    sseHeaders(res)
+    patchElements(res, { selector: "#new-movie-dialog", mode: "outer", html: movieModal({ movie, actors, genres }) })
+    patchSignals(res, {
+      title: movie.title ?? "",
+      release_year: movie.release_year ?? null,
+      actors: (movie.actors ?? []).map((a) => a.xid),
+      genres: (movie.genres ?? []).map((g) => g.xid),
+      _err: { title: "", release_year: "", form: "" },
+      _actorSearch: "",
+      _modalOpen: true,
+    })
+    res.end()
+  } catch (e) {
+    console.error(`[GET /movies/${xid}/edit] failed:`, e.message, e.details || "")
+    if (classifySdkError(e) === "stale-session") return sseRun(res, "window.location='/login?reason=session-expired'")
+    sseError(res, "Couldn't open the editor: " + e.message)
+  }
 })
 
 route("GET", "/dashboard", async (req, res) => {
@@ -871,15 +904,15 @@ route("POST", /^\/movies\/(?<xid>[A-Za-z0-9_-]+)\/rate$/, async (req, res, { xid
   const sess = getSession(req)
   if (!sess) return sseRun(res, `window.location='/login?returnTo=${encodeURIComponent("/movies/" + xid)}'`)
   const body = await readJsonOrForm(req)
-  const value = Number(body.rateValue ?? body.value)
-  if (!Number.isFinite(value) || value <= 0) return sseRun(res, "alert('Pick a rating between 0.5 and 5.')")
+  const value = checkRating(body.rateValue ?? body.value)
+  if (value == null) return sseSignals(res, { _rateErr: "Pick a rating from 0.5 to 5, in half stars." })
 
   try {
     await UserRating.stack([{ value, movie: { xid } }], { actingAs: sess.user.xid })
     sseHeaders(res); res.end()   // watch handles the UI update
   } catch (e) {
     console.error(`[/rate] failed:`, e.message, e.details || "")
-    sseRun(res, `alert(${JSON.stringify("Rating failed: " + e.message)})`)
+    sseSignals(res, { _rateErr: "Rating failed: " + e.message })
   }
 })
 
@@ -887,7 +920,7 @@ route("POST", /^\/movies\/(?<xid>[A-Za-z0-9_-]+)\/rate$/, async (req, res, { xid
 // as the BFF's own client (local demo policy). Answers at once — progress
 // reaches every tab as the `crowd` signal.
 route("POST", "/demo/crowd", async (req, res) => {
-  if ((await demoState()).phase !== "ready") return sseRun(res, "alert('Import the data first.')")
+  if ((await demoState()).phase !== "ready") return sseError(res, "Import the data first.")
   const url = new URL(req.url ?? "/", BASE_URL)
   const focus = (url.searchParams.get("from") ?? "").match(/^\/movies\/([A-Za-z0-9_-]+)$/)?.[1] ?? null
   try {
@@ -895,7 +928,7 @@ route("POST", "/demo/crowd", async (req, res) => {
     sseHeaders(res); res.end()
   } catch (e) {
     console.error(`[/demo/crowd] failed:`, e.message)
-    sseRun(res, `alert(${JSON.stringify("Crowd failed: " + e.message)})`)
+    sseError(res, "Crowd failed: " + e.message)
   }
 })
 
@@ -907,7 +940,7 @@ route("POST", /^\/movies\/(?<xid>[A-Za-z0-9_-]+)\/field$/, async (req, res, { xi
   if (!sess) return sseRun(res, `window.location='/login?returnTo=${encodeURIComponent("/movies/" + xid)}'`)
   const name = new URL(req.url ?? "/", BASE_URL).searchParams.get("name") ?? ""
   const field = (await extraFields()).find((f) => f.name === name)
-  if (!field) return sseRun(res, `alert(${JSON.stringify(`Movie has no attribute "${name}" (any more?).`)})`)
+  if (!field) return sseError(res, `Movie has no attribute "${name}" (any more?).`)
   const body = await readJsonOrForm(req)
   try {
     const value = coerce(field.type, body?.xf?.[name])
@@ -916,7 +949,7 @@ route("POST", /^\/movies\/(?<xid>[A-Za-z0-9_-]+)\/field$/, async (req, res, { xi
   } catch (e) {
     console.error(`[POST /movies/${xid}/field ${name}] failed:`, e.message, e.details || "")
     if (classifySdkError(e) === "stale-session") return sseRun(res, "window.location='/login?reason=session-expired'")
-    sseRun(res, `alert(${JSON.stringify("Save failed: " + e.message)})`)
+    sseError(res, "Save failed: " + e.message)
   }
 })
 
@@ -929,22 +962,22 @@ route("POST", /^\/movies\/(?<xid>[A-Za-z0-9_-]+)\/restore$/, async (req, res, { 
   const sess = getSession(req)
   if (!sess) return sseRun(res, `window.location='/login?returnTo=${encodeURIComponent("/movies/" + xid)}'`)
   const at = new URL(req.url ?? "/", BASE_URL).searchParams.get("at") ?? ""
-  if (!at || Number.isNaN(Date.parse(at))) return sseRun(res, "alert('Nothing to restore to.')")
+  if (!at || Number.isNaN(Date.parse(at))) return sseError(res, "Nothing to restore to.")
   try {
     const entry = (await movieHistory(xid)).find((e) => e.ts === at)
-    if (!entry?.restorable) return sseRun(res, "alert('History has no earlier state for this change.')")
+    if (!entry?.restorable) return sseError(res, "History has no earlier state for this change.")
     const before = (await movieStateBefore(xid, at)) ?? {}
     const current = new Set((await movieFields()).map((f) => f.name))
     const data = Object.fromEntries(entry.fields
       .filter((f) => current.has(f.name))
       .map((f) => [f.name, f.name in before ? before[f.name] : null]))
-    if (!Object.keys(data).length) return sseRun(res, "alert('Those fields no longer exist on Movie.')")
+    if (!Object.keys(data).length) return sseError(res, "Those fields no longer exist on Movie.")
     await client().sync("Movie", { xid, ...data }, { actingAs: sess.user.xid })
     sseHeaders(res); res.end()
   } catch (e) {
     console.error(`[POST /movies/${xid}/restore] failed:`, e.message, e.details || "")
     if (classifySdkError(e) === "stale-session") return sseRun(res, "window.location='/login?reason=session-expired'")
-    sseRun(res, `alert(${JSON.stringify("Restore failed: " + e.message)})`)
+    sseError(res, "Restore failed: " + e.message)
   }
 })
 
@@ -961,6 +994,20 @@ function sseRun(res: ServerResponse, expr: string) {
   patchElements(res, { selector: "body", mode: "append", html: `<div data-init="${esc(expr)}"></div>` })
   res.end()
 }
+// One-shot SSE that only sets signals: a form's inline errors.
+function sseSignals(res: ServerResponse, signals: Record<string, unknown>) {
+  sseHeaders(res)
+  patchSignals(res, signals)
+  res.end()
+}
+// One-shot SSE that shows an error toast (no alert(): it blocks the page and
+// every open stream behind it).
+function sseError(res: ServerResponse, message: string) {
+  sseHeaders(res)
+  patchElements(res, { selector: "body", mode: "append",
+    html: `<div class="model-toast model-toast--error" role="alert" data-init="setTimeout(() => el.remove(), 7000)">${esc(message)}</div>` })
+  res.end()
+}
 // xid-string arrays (from Datastar `$actors`/`$genres` signals) → sync payload.
 const toRel = (xids: unknown) =>
   (Array.isArray(xids) ? xids.filter((x): x is string => typeof x === "string") : []).map((xid) => ({ xid }))
@@ -968,11 +1015,11 @@ const toRel = (xids: unknown) =>
 route("POST", "/movies", async (req, res) => {
   const sess = getSession(req); if (!sess) return sseRun(res, "window.location='/login'")
   const body = await readJsonOrForm(req)
-  const title = String(body.title ?? "").trim()
-  if (!title) return sseRun(res, "alert('Title is required.')")
+  const { title, release_year, errors } = checkMovie(body)
+  if (Object.keys(errors).length) return sseSignals(res, { _err: { title: "", release_year: "", form: "", ...errors } })
   const data = {
     title,
-    ...(body.release_year ? { release_year: Number(body.release_year) } : {}),
+    ...(release_year != null ? { release_year } : {}),
     actors: toRel(body.actors),
     genres: toRel(body.genres),
   }
@@ -984,7 +1031,7 @@ route("POST", "/movies", async (req, res) => {
   } catch (e) {
     console.error(`[POST /movies] failed:`, e.message, e.details || "")
     if (classifySdkError(e) === "stale-session") return sseRun(res, "window.location='/login?reason=session-expired'")
-    sseRun(res, `alert(${JSON.stringify("Create failed: " + e.message)})`)
+    sseSignals(res, { _err: { title: "", release_year: "", form: "Create failed: " + e.message } })
   }
 })
 
@@ -993,12 +1040,12 @@ route("POST", "/movies", async (req, res) => {
 route("POST", /^\/movies\/(?<xid>[A-Za-z0-9_-]+)$/, async (req, res, { xid }) => {
   const sess = getSession(req); if (!sess) return sseRun(res, "window.location='/login'")
   const body = await readJsonOrForm(req)
-  const title = String(body.title ?? "").trim()
-  if (!title) return sseRun(res, "alert('Title is required.')")
+  const { title, release_year, errors } = checkMovie(body)
+  if (Object.keys(errors).length) return sseSignals(res, { _err: { title: "", release_year: "", form: "", ...errors } })
   const data = {
     xid,
     title,
-    release_year: body.release_year ? Number(body.release_year) : null,
+    release_year,
     actors: toRel(body.actors),
     genres: toRel(body.genres),
   }
@@ -1008,7 +1055,7 @@ route("POST", /^\/movies\/(?<xid>[A-Za-z0-9_-]+)$/, async (req, res, { xid }) =>
   } catch (e) {
     console.error(`[POST /movies/${xid}] failed:`, e.message, e.details || "")
     if (classifySdkError(e) === "stale-session") return sseRun(res, "window.location='/login?reason=session-expired'")
-    sseRun(res, `alert(${JSON.stringify("Save failed: " + e.message)})`)
+    sseSignals(res, { _err: { title: "", release_year: "", form: "Save failed: " + e.message } })
   }
 })
 

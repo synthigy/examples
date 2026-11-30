@@ -4,6 +4,7 @@ import { icon as renderIcon } from "../lib/icons.ts";
 import type { MovieList, MovieDetail, MovieActorList, MovieGenreList } from "../generated/ops.ts";
 import { EDITABLE_TYPES, type MovieField } from "../lib/movie-model.ts";
 import type { HistoryEntry } from "../lib/movie-history.ts";
+import { TITLE_MAX } from "../lib/validate.ts";
 
 // Projection sub-shapes (the nested types the generated row types expose).
 type Genre = NonNullable<MovieList["genres"]>[number];
@@ -240,8 +241,8 @@ export function movieDetailCard(movie: MovieDetail, side: DetailSide = {}) {
         ${renderIcon("arrow-left", { size: "sm" })}
         all movies
       </a>
-      <ty-button flavor="neutral" size="sm"
-                 data-on:click="$_modalOpen = true">
+      <ty-button flavor="neutral" size="sm" data-indicator="_editLoading" data-attr:loading="$_editLoading"
+                 data-on:click="@get('/movies/${esc(movie.xid)}/edit')">
         ${renderIcon("pencil", { slot: "start", size: "sm" })}
         Edit
       </ty-button>
@@ -279,18 +280,15 @@ export function movieDetailCard(movie: MovieDetail, side: DetailSide = {}) {
         </div>
         </div>
         <form class="rate-form flex items-center gap-2.5 flex-wrap" data-tour="rate"
-              data-signals="{rateValue: 4.0}"
-              data-on:submit__prevent="@post('/movies/${esc(movie.xid)}/rate')">
+              data-signals="{rateValue: 4, _rateHover: 0, _rateErr: ''}"
+              data-on:submit__prevent="$_rateErr = ''; @post('/movies/${esc(movie.xid)}/rate')">
           <span class="rate-form-label mr-1.5">Add your rating</span>
-          <ty-input class="flex-[0_0_110px]" type="number" label=""
-                    value="4.0" min="0.5" max="5.0" step="0.5"
-                    data-on:input="$rateValue = evt.detail.value">
-            ${renderIcon("star", { slot: "start", size: "sm" })}
-            <ty-button slot="end" flavor="primary" type="submit" size="sm">
-              ${renderIcon("send", { slot: "start", size: "sm" })}
-              Submit
-            </ty-button>
-          </ty-input>
+          ${starPicker()}
+          <ty-button flavor="primary" type="submit" size="sm">
+            ${renderIcon("send", { slot: "start", size: "sm" })}
+            Submit
+          </ty-button>
+          <span class="form-error basis-full" data-show="$_rateErr" data-text="$_rateErr" style="display:none"></span>
         </form>
       </div>
       <div class="detail-card-footer flex items-center justify-between gap-3 px-7 py-[11px] flex-wrap max-[560px]:px-4">
@@ -506,9 +504,33 @@ function buildActorBio(a: CastActor) {
   };
 }
 
+// Half-star picker: two rows of five stars, the filled one clipped to the
+// value; ten invisible halves on top take the hover and the click. Only
+// 0.5–5 in half steps can be picked, so the form cannot send anything else.
+function starPicker() {
+  const stars = (cls: string) =>
+    `<span class="star-row ${cls}" aria-hidden="true">${Array.from({ length: 5 }, () => renderIcon("star", { size: "lg" })).join("")}</span>`;
+  const halves = Array.from({ length: 10 }, (_, i) => {
+    const v = (i + 1) / 2;
+    return `<button type="button" class="star-hit" role="radio" aria-label="${v} star${v === 1 ? "" : "s"}"
+      data-attr:aria-checked="$rateValue === ${v}"
+      data-on:mouseenter="$_rateHover = ${v}" data-on:focus="$_rateHover = ${v}"
+      data-on:click="$rateValue = ${v}; $_rateErr = ''"></button>`;
+  }).join("");
+  return /* html */ `<span class="star-picker" role="radiogroup" aria-label="Your rating"
+      data-on:mouseleave="$_rateHover = 0" data-on:focusout="$_rateHover = 0">
+    ${stars("star-row--empty")}
+    <span class="star-fill" data-style:width="(($_rateHover || $rateValue) * 20) + '%'">${stars("star-row--full")}</span>
+    <span class="star-hits">${halves}</span>
+  </span>
+  <span class="star-value tabular-nums" data-text="($_rateHover || $rateValue).toFixed(1)">4.0</span>`;
+}
+
 // One rating line with rater avatar + name + timestamp.
 export function ratingRow(r: DetailRating) {
-  const rater = r.created_by?.name ?? "anonymous";
+  // A user reference reads as its label (a string); older engines sent {xid, name}.
+  const by = r.created_by as unknown as string | { name?: string } | null | undefined;
+  const rater = (typeof by === "string" ? by : by?.name) || "anonymous";
   const value =
     typeof r.value === "number" ? r.value.toFixed(1) : (r.value ?? "?");
   const initials = initialsOf(rater);
@@ -678,6 +700,7 @@ export function movieModal({ movie, actors = [], genres = [] }: {
     // Infinite-scroll paging. nearend fires repeatedly while parked at the
     // bottom; the handler flips _pickerMore→false synchronously before @get so
     // duplicate fires are gated, and the server flips it back when the page lands.
+    _err: { title: "", release_year: "", form: "" },
     _actorSearch: "",
     _pickerOffset: sorted.length,
     _pickerMore: sorted.length === ACTOR_PICKER_PAGE,
@@ -692,7 +715,7 @@ export function movieModal({ movie, actors = [], genres = [] }: {
     ...sorted.filter((a) => !initSet.has(a.xid)).map(actorChip),
   ].join("");
   return /* html */ `
-<ty-modal id="new-movie-dialog" data-signals="{_modalOpen: false}"
+<ty-modal id="new-movie-dialog" data-signals__ifmissing="{_modalOpen: false}"
           data-attr:open="$_modalOpen"
           data-on:close="$_modalOpen = false" data-on:cancel="$_modalOpen = false">
   <form class="movie-form ty-floating flex flex-col w-[min(640px,calc(100vw-32px))] max-h-[calc(100dvh-64px)] overflow-hidden rounded-[14px] border"
@@ -710,15 +733,19 @@ export function movieModal({ movie, actors = [], genres = [] }: {
       <div class="flex gap-3.5 max-[560px]:flex-col max-[560px]:gap-4">
         <div class="flex flex-col gap-[7px] flex-[2] min-w-0">
           <label class="form-label text-[0.88rem] font-medium" for="nmd-title">Title <span class="form-required">*</span></label>
-          <ty-input id="nmd-title" required value="${esc(movie?.title ?? "")}"
+          <ty-input id="nmd-title" required maxlength="${TITLE_MAX}" value="${esc(movie?.title ?? "")}"
                     placeholder="e.g. The Shawshank Redemption" autocomplete="off"
+                    data-attr:error="$_err.title || ''"
+                    data-on:input="$_err.title = ''"
                     data-bind:title__event.input.change>
           </ty-input>
         </div>
         <div class="flex flex-col gap-[7px] flex-1 min-w-0">
           <label class="form-label text-[0.88rem] font-medium" for="nmd-year">Year</label>
-          <ty-input id="nmd-year" type="number" value="${movie?.release_year ?? ""}"
-                    placeholder="1994" min="1888" max="2030"
+          <ty-input id="nmd-year" inputmode="numeric" maxlength="4" value="${movie?.release_year ?? ""}"
+                    placeholder="1994"
+                    data-attr:error="$_err.release_year || ''"
+                    data-on:input="$_err.release_year = ''"
                     data-bind:release_year__event.input.change>
           </ty-input>
         </div>
@@ -752,7 +779,8 @@ export function movieModal({ movie, actors = [], genres = [] }: {
       </div>
     </div>
 
-    <div class="dialog-footer flex justify-end gap-2.5 px-6 py-4 border-t shrink-0">
+    <div class="dialog-footer flex items-center justify-end gap-2.5 px-6 py-4 border-t shrink-0">
+      <span class="form-error mr-auto" data-show="$_err.form" data-text="$_err.form" style="display:none"></span>
       <ty-button type="button" flavor="neutral" size="sm"
                  data-on:click="$_modalOpen = false">
         Cancel
