@@ -18,7 +18,7 @@
             [clojure.java.io :as io]))
 
 (def datasets (io/file ".." ".." "datasets" "chat"))
-(def export   (io/file datasets "synthigy-chat@0.1.3.json"))
+(def export   (io/file datasets "synthigy-chat@0.1.6.json"))
 (def seed     (io/file datasets "seed.json"))
 (def state    (io/file ".deploy.edn"))
 

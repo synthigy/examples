@@ -16,7 +16,7 @@ import (
 )
 
 // Export is the dataset version this example deploys.
-const Export = "project-management@0.2.0.json"
+const Export = "project-management@0.2.1.json"
 
 // DatasetName is the dataset's name, as the modeler lists it.
 const DatasetName = "Project Management"
@@ -44,9 +44,20 @@ type Seed struct {
 	} `json:"tasks"`
 }
 
+// assetRoot, when set via SetAssetRoot, overrides the source-relative lookup.
+// The ko-built app image ships only the binary, so main extracts the embedded
+// staged copy (see ../assets.go) and points us at it.
+var assetRoot string
+
+// SetAssetRoot redirects datasetDir to <dir>/datasets/project-management.
+func SetAssetRoot(dir string) { assetRoot = dir }
+
 // datasetDir resolves datasets/project-management relative to THIS source
 // file, so `go run ./setup` and the server find it from any working directory.
 func datasetDir() string {
+	if assetRoot != "" {
+		return filepath.Join(assetRoot, "datasets", "project-management")
+	}
 	_, file, _, _ := runtime.Caller(0)
 	return filepath.Join(filepath.Dir(file), "..", "..", "..", "datasets", "project-management")
 }

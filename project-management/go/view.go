@@ -80,7 +80,7 @@ func priorityFlavor(p string) string {
 
 var roleFlavor = map[string]string{"owner": "primary", "manager": "success", "member": "warning", "viewer": "neutral", "assignee": "secondary"}
 
-// What each role may do, read off the guards in project-management@0.2.0.
+// What each role may do, read off the guards in project-management@0.2.1.
 var roleCan = map[string][]string{
 	"owner":    {"read the project and every task", "change the project, its people and its tasks", "add, assign and delete tasks", "delete the project"},
 	"manager":  {"read the project and every task", "change the project, its people and its tasks", "add, assign and delete tasks"},

@@ -1,0 +1,13 @@
+{
+  "app": "movies-go",
+  "clientId": "movies-go-app",
+  "kind": "worker",
+  "rootDir": "movies/go",
+  "buildCommand": "mkdir -p out && GOWORK=off KO_DOCKER_REPO=example.invalid/movies-go ko build --bare --platform linux/amd64 --push=false --tarball out/movies-go.tar .",
+  "image": "out/movies-go.tar",
+  "resources": {
+    "memoryMB": 128,
+    "cpuMillicores": 250
+  },
+  "description": "Movies Go BFF as a Synthigy App (ko image, no Dockerfile)"
+}

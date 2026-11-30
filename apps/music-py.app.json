@@ -1,0 +1,18 @@
+{
+  "app": "music-py",
+  "clientId": "music-py-app",
+  "kind": "service",
+  "signIn": {
+    "callbackPaths": [
+      "/auth/callback"
+    ]
+  },
+  "rootDir": "music/py",
+  "buildCommand": "sh ../../scripts/stage-app-assets.sh . && mkdir -p out && docker build --platform linux/amd64 -t music-py . && docker save -o out/music-py.tar music-py && rm -rf .appstage",
+  "image": "out/music-py.tar",
+  "resources": {
+    "memoryMB": 256,
+    "cpuMillicores": 500
+  },
+  "description": "Music py demo (FastAPI BFF + Datastar) as a Synthigy App"
+}

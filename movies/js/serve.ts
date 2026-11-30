@@ -159,7 +159,7 @@ const PUBLIC_ENDPOINT = process.env.SYNTHIGY_PUBLIC_ENDPOINT ?? ENDPOINT
 const CLIENT_ID     = process.env.SYNTHIGY_CLIENT_ID
 const CLIENT_SECRET = process.env.SYNTHIGY_CLIENT_SECRET
 const PORT          = Number(process.env.PORT ?? 5174)
-const BASE_URL      = (process.env.BASE_URL ?? `http://localhost:${PORT}`).replace(/\/$/, "")
+const BASE_URL      = (process.env.BASE_URL ?? process.env.SYNTHIGY_APP_URL ?? `http://localhost:${PORT}`).replace(/\/$/, "")
 const REDIRECT_URI  = `${BASE_URL}/auth/callback`
 
 if (!CLIENT_ID || !CLIENT_SECRET) {
