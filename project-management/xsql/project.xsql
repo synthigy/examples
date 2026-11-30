@@ -45,11 +45,12 @@ project_task (order by title asc)
 @sql-template workload
 @description "Open and finished tasks per person, as the acting user sees
 them. Everyone runs this same SQL; the guards are injected into it, so each
-gets their own numbers."
+gets their own numbers. person is the assignee's xid: a name is not
+readable through the relation for everyone, so the app names its cast."
 @namespace project
 @watch project_task, project
 @returns person:string?, open:int, done:int
-SELECT {project_task->assignee.name} AS person,
+SELECT {project_task->assignee.xid} AS person,
        count(*) FILTER (WHERE {project_task.status} <> 'Done') AS open,
        count(*) FILTER (WHERE {project_task.status} = 'Done') AS done
 FROM {project_task}

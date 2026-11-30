@@ -112,16 +112,16 @@ type roles struct {
 func rolesOf(p gen.ProjectProjects) roles {
 	var r roles
 	if p.ProjectOwner != nil {
-		r.Owner = &ref{p.ProjectOwner.Xid, s2(p.ProjectOwner.Name)}
+		r.Owner = &ref{p.ProjectOwner.Xid, p.ProjectOwner.Name}
 	}
 	for _, m := range p.Managers {
-		r.Managers = append(r.Managers, ref{m.Xid, s2(m.Name)})
+		r.Managers = append(r.Managers, ref{m.Xid, m.Name})
 	}
 	for _, m := range p.Members {
-		r.Members = append(r.Members, ref{m.Xid, s2(m.Name)})
+		r.Members = append(r.Members, ref{m.Xid, m.Name})
 	}
 	for _, m := range p.Viewers {
-		r.Viewers = append(r.Viewers, ref{m.Xid, s2(m.Name)})
+		r.Viewers = append(r.Viewers, ref{m.Xid, m.Name})
 	}
 	return r
 }

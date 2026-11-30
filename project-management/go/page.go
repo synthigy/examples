@@ -20,41 +20,99 @@ import (
 // here.
 
 const (
-	tyrell    = "1.0.0-TC55"
+	tyrell    = "1.0.0-rc.22"
 	datastar_ = "v1.0.2"
 )
 
 const ownCSS = `
-.card-mine { border-left: 3px solid var(--ty-color-primary); }
 .nav-link { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 6px; font-size: 0.88rem; }
 .nav-link .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.icon-btn { background: none; border: 0; padding: 2px; cursor: pointer; color: var(--ty-text-faint); border-radius: 5px; display: inline-flex; }
+.icon-btn { background: none; border: 0; padding: 4px; cursor: pointer; color: var(--ty-text-faint); border-radius: 6px; display: inline-flex; }
 .icon-btn:hover { color: var(--ty-text); background: var(--ty-surface-floating); }
 .icon-btn.danger:hover { color: var(--ty-color-danger); }
-.move-steps { display: none; }
 .bar { height: 6px; border-radius: 999px; background: var(--ty-surface-elevated); border: 1px solid var(--ty-border); overflow: hidden; display: flex; }
-.bar > span { height: 100%; }
+.bar > span { height: 100%; transition: width .3s ease-out; }
 table.matrix { border-collapse: collapse; width: 100%; font-size: 0.86rem; }
 table.matrix th { text-align: left; padding: 10px 16px; }
 table.matrix td { padding: 10px 16px; border-top: 1px solid var(--ty-border-soft); }
 table.matrix tr.me td { background: var(--ty-bg-primary-soft); }
-/* A phone: one column. The header wraps and the cast scrolls sideways; the
-   sidebar, the project and its panel stack in the page's own scroll.
+
+/* project head */
+.proj-head { display: flex; flex-direction: column; gap: 6px; }
+.proj-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.proj-title h1 { font-size: 1.55rem; font-weight: 650; letter-spacing: -0.02em; margin: 0; }
+.proj-meta { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin-top: 6px; font-size: 0.8rem; }
+.avatar-stack { display: inline-flex; }
+.avatar-stack .avatar { box-shadow: 0 0 0 2px var(--ty-surface-canvas); }
+.avatar-stack .avatar + .avatar { margin-left: -6px; }
+.proj-progress { display: inline-flex; align-items: center; gap: 10px; }
+.proj-progress .bar { width: 160px; }
+
+/* new task */
+.new-task { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 12px;
+  background: var(--ty-surface-content); border: 1px solid var(--ty-border); }
+.new-task .new-assignee { width: 170px; }
+
+/* board */
+.board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.lane { display: flex; flex-direction: column; border-radius: 14px; background: var(--ty-surface-content);
+  border: 1px solid var(--ty-border); border-top: 3px solid var(--lane); min-width: 0; }
+.lane-neutral { --lane: var(--ty-text-faint); }
+.lane-warning { --lane: var(--ty-color-warning); }
+.lane-success { --lane: var(--ty-color-success); }
+.lane-head { display: flex; align-items: center; gap: 8px; padding: 12px 14px 8px; }
+.lane-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--lane); }
+.lane-name { flex: 1; font-size: 0.86rem; font-weight: 600; }
+.lane-list { display: flex; flex-direction: column; gap: 8px; padding: 4px 10px 12px; min-height: 96px; }
+.lane-empty { display: none; margin: 0; padding: 22px 8px; text-align: center; font-size: 0.8rem; color: var(--ty-text-faint);
+  border: 1px dashed var(--ty-border); border-radius: 10px; }
+.lane-list > .lane-empty:first-child { display: block; }
+
+/* cards */
+.task { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 10px;
+  background: var(--ty-surface-elevated); border: 1px solid var(--ty-border-soft);
+  box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: border-color .15s, box-shadow .15s, transform .15s; }
+.task:hover { border-color: var(--ty-border); box-shadow: 0 6px 18px -8px rgba(0,0,0,.6); }
+.task:focus-visible { outline: 2px solid var(--ty-color-primary); outline-offset: 2px; }
+.task.card-mine { box-shadow: inset 3px 0 0 var(--ty-color-primary), 0 1px 2px rgba(0,0,0,.25); }
+.task-top { display: flex; align-items: flex-start; gap: 8px; }
+.task-title { flex: 1; font-size: 0.9rem; font-weight: 550; line-height: 1.35; }
+.task-foot { display: flex; align-items: center; gap: 8px; }
+.task-assignee { flex: 1; min-width: 0; }
+.move-steps { display: none; }
+
+/* right panel */
+.about-text { margin: 0; font-size: 0.88rem; color: var(--ty-text-soft); line-height: 1.5; white-space: pre-wrap; }
+
+/* A laptop: the panel goes under the board, its sections side by side.
    !important: Tailwind's CDN styles load after this sheet. */
+@media (max-width: 1280px) {
+  #main { flex-direction: column; overflow-y: auto; }
+  #main > main { overflow: visible !important; flex: none !important; }
+  #main > aside { width: auto !important; border-left: 0; border-top: 1px solid var(--ty-border); overflow: visible !important;
+    display: grid !important; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 28px !important; padding: 24px 32px 40px !important; }
+  #main > aside > section:last-child { grid-column: 1 / -1; }
+}
+@media (max-width: 1024px) {
+  .page-fill > aside { width: 220px !important; }
+  #main > main { padding-left: 24px !important; padding-right: 24px !important; }
+  .board { gap: 12px; }
+}
+/* A phone: one column. The header wraps and the cast scrolls sideways; the
+   sidebar, the project and its panel stack in the page's own scroll. */
 @media (max-width: 760px) {
   .topbar { flex-wrap: wrap; padding: 10px 16px !important; gap: 10px 12px !important; }
   #cast { order: 10; flex-basis: 100%; margin-left: 0 !important; overflow-x: auto; scrollbar-width: none; }
-  .page-fill { flex-direction: column; overflow: visible; }
+  .page-fill { flex-direction: column; overflow-y: auto; }
   .page-fill > aside { width: auto !important; border-right: 0; border-bottom: 1px solid var(--ty-border); overflow: visible !important; }
-  #main { flex-direction: column; flex: none !important; }
-  #main > main { overflow: visible !important; padding: 20px 16px 32px !important; }
-  #main > aside { width: auto !important; border-left: 0; border-top: 1px solid var(--ty-border); overflow: visible !important; }
+  #main { flex: none !important; overflow: visible; }
+  #main > main { padding: 20px 16px 32px !important; }
+  #main > aside { padding: 20px 16px 32px !important; }
   .new-task { flex-wrap: wrap; }
   .new-task ty-input { flex-basis: 100%; }
-  .new-task .new-assignee { flex: 1; width: auto !important; }
-  .board { grid-template-columns: 1fr !important; gap: 12px !important; }
-  .board section { min-height: 0 !important; }
-  .move-arrow { display: none; }
+  .new-task .new-assignee { flex: 1; width: auto; }
+  .board { grid-template-columns: 1fr; }
+  .lane-list { min-height: 0; }
   .icon-btn { padding: 8px; }
   .move-steps { display: flex; gap: 4px; padding: 3px; border-radius: 8px; background: var(--ty-surface-canvas); border: 1px solid var(--ty-border-soft); }
   .move-steps > * { flex: 1; text-align: center; font-size: 0.78rem; font-weight: 500; padding: 7px 4px; border-radius: 6px; white-space: nowrap; }
@@ -77,7 +135,7 @@ func (s *server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	tour := s.tourProject(r.Context())
 
 	sig := map[string]any{"user": me.Key, "project": v.Project, "newTitle": "", "newAssignee": "",
-		"grantUser": "", "grantRole": "member", "desc": "", "bell": false}
+		"grantUser": "", "grantRole": "member", "desc": "", "editingDesc": false, "bell": false}
 
 	var b strings.Builder
 	b.WriteString(`<!doctype html>
@@ -520,63 +578,91 @@ func personSelect(value, placeholder, onChange, extra string) string {
 
 func renderBoard(v view, p gen.ProjectProjects) string {
 	tasks := v.tasksOf(p.Xid)
+	lanes := map[string][]gen.ProjectTasks{}
+	for _, t := range tasks {
+		st := s2(t.Status)
+		if st == "" {
+			st = "ToDo"
+		}
+		lanes[st] = append(lanes[st], t)
+	}
 	var b strings.Builder
-	b.WriteString(`<main class="flex-1 min-w-0 overflow-y-auto px-8 pt-8 pb-16 flex flex-col gap-6">`)
-	b.WriteString(`<div class="flex flex-col gap-1.5"><h1 class="text-[1.5rem] font-semibold tracking-[-0.02em]">` + esc(s2(p.Name)) + roleTag(roleIn(p, v.Me.XID)) + `</h1>` +
-		`<p class="hint">` + esc(p.Description) + `</p></div>`)
+	b.WriteString(`<main class="board-main flex-1 min-w-0 overflow-y-auto px-8 pt-7 pb-16 flex flex-col gap-6">`)
+	b.WriteString(renderProjectHead(v, p, len(tasks), len(lanes["Done"])))
 
 	// add a task: a write on the project
-	b.WriteString(`<div class="new-task flex items-center gap-2" data-tour="new-task">
-  <ty-input size="sm" class="flex-1" placeholder="New task…" data-bind="newTitle" data-on:keydown="` + attr(`evt.key === 'Enter' && @post('/act/add-task')`) + `"></ty-input>` +
-		personSelect("", "Assignee", `$newAssignee = evt.detail.value || ''`, `class="new-assignee" style="width:160px"`) +
-		`<ty-button size="sm" flavor="primary" data-on:click="@post('/act/add-task')">` + icon("plus", `slot="start" size="sm"`) + `Add</ty-button></div>`)
+	b.WriteString(`<div class="new-task" data-tour="new-task">
+  <ty-input size="sm" class="flex-1 min-w-0" placeholder="Add a task…" maxlength="` + fmt.Sprint(titleMax) + `" data-bind="newTitle" data-on:keydown="` + attr(`evt.key === 'Enter' && $newTitle.trim() && @post('/act/add-task')`) + `">` +
+		icon("plus", `slot="start" size="sm"`) + `</ty-input>` +
+		personSelect("", "Assignee", `$newAssignee = evt.detail.value || ''`, `class="new-assignee"`) +
+		`<ty-button size="sm" flavor="primary" data-attr:disabled="!$newTitle.trim()" data-on:click="@post('/act/add-task')">Add task</ty-button></div>`)
 
-	b.WriteString(`<div class="board grid grid-cols-3 gap-4 items-start" data-tour="board">`)
+	// Each lane is a ty-sortable in one group: a card dragged (mouse, touch
+	// or keyboard) into another lane fires ty-sortable-change there, and the
+	// move is a write like any other. ty-sortable never moves the card
+	// itself: it holds the drop until the live repaint lands, and a refused
+	// write repaints the card where it was, so it snaps back.
+	onMove := `evt.detail.value.from.list === evt.detail.value.to.list ? el.settle('rejected') : ` +
+		`@post('/act/move?task=' + evt.detail.value.key + '&to=' + evt.detail.value.to.list.slice(5))`
+	b.WriteString(`<div class="board" data-tour="board">`)
 	for _, st := range statuses {
-		var col []gen.ProjectTasks
-		for _, t := range tasks {
-			if s2(t.Status) == st || (st == "ToDo" && s2(t.Status) == "") {
-				col = append(col, t)
-			}
-		}
-		b.WriteString(`<section class="surface rounded-xl p-3 flex flex-col gap-2 min-h-[140px]">` +
-			`<div class="flex items-center gap-2 px-1 pb-1"><span class="section-title flex-1">` + humanize(st) + `</span>` +
-			fmt.Sprintf(`<span class="section-count">%d</span></div>`, len(col)))
+		col := lanes[st]
+		b.WriteString(`<section class="lane lane-` + statusFlavor(st) + `">` +
+			`<header class="lane-head"><span class="lane-dot"></span><span class="lane-name">` + humanize(st) + `</span>` +
+			fmt.Sprintf(`<span class="section-count">%d</span></header>`, len(col)) +
+			`<ty-sortable id="lane-` + st + `" class="lane-list" group="tasks" label="` + humanize(st) + `" data-on:ty-sortable-change="` + attr(onMove) + `">`)
 		for _, t := range col {
 			b.WriteString(renderCard(v, t))
 		}
-		b.WriteString(`</section>`)
+		b.WriteString(`<p class="lane-empty" data-sortable-ignore>Drop a task here</p></ty-sortable></section>`)
 	}
 	b.WriteString(`</div>`)
-	b.WriteString(`<p class="hint">The controls are the same for everyone. Whether a move, an assignment or a delete goes through is the guards' call; the toast shows what the engine answered.</p>`)
+	b.WriteString(`<p class="hint">Drag a card to another column, or focus it and press Space, then the arrow keys. The controls are the same for everyone: whether a move, an assignment or a delete goes through is the guards' call, and the toast shows what the engine answered.</p>`)
 	b.WriteString(`</main>`)
 	return b.String()
 }
 
+// renderProjectHead: the name, your role, the description and how far along
+// the project is, with the people in it.
+func renderProjectHead(v view, p gen.ProjectProjects, total, done int) string {
+	r := rolesOf(p)
+	var people []ref
+	if r.Owner != nil {
+		people = append(people, *r.Owner)
+	}
+	people = append(append(append(people, r.Managers...), r.Members...), r.Viewers...)
+	var stack strings.Builder
+	for _, x := range people {
+		stack.WriteString(avatar(personByXID(x.XID), "sm"))
+	}
+	pct := 0
+	if total > 0 {
+		pct = done * 100 / total
+	}
+	desc := p.Description
+	if desc == "" {
+		desc = "No description yet."
+	}
+	return `<header class="proj-head">` +
+		`<div class="proj-title"><h1>` + esc(s2(p.Name)) + `</h1>` + roleTag(roleIn(p, v.Me.XID)) + `</div>` +
+		`<p class="hint">` + esc(desc) + `</p>` +
+		`<div class="proj-meta"><span class="avatar-stack" title="People in this project">` + stack.String() + `</span>` +
+		`<span class="proj-progress"><span class="bar"><span style="width:` + fmt.Sprint(pct) + `%;background:var(--ty-color-success)"></span></span>` +
+		fmt.Sprintf(`<span class="mono faint">%d of %d done</span></span>`, done, total) +
+		`</div></header>`
+}
+
 func renderCard(v view, t gen.ProjectTasks) string {
 	st := s2(t.Status)
-	cls := "surface-raised rounded-lg p-3 flex flex-col gap-2.5"
+	cls := "task"
 	if taskAssignee(t) == v.Me.XID {
 		cls += " card-mine"
 	}
-	idx := 0
-	for i, s := range statuses {
-		if s == st {
-			idx = i
-		}
-	}
-	move := func(to int, ic, label string) string {
-		if to < 0 || to >= len(statuses) {
-			return ""
-		}
-		return `<button class="icon-btn move-arrow" title="` + label + `" data-on:click="` +
-			attr(`@post('/act/move?task=`+t.Xid+`&to=`+statuses[to]+`')`) + `">` + icon(ic, `size="sm"`) + `</button>`
-	}
-	// A phone stacks the columns, so "left" and "right" mean nothing there:
-	// it gets the three statuses to tap instead (CSS shows one or the other).
-	steps := `<div class="move-steps">`
-	for i, to := range statuses {
-		if i == idx {
+	// A phone stacks the columns: besides a long-press drag it gets the three
+	// statuses to tap (CSS shows them only there).
+	steps := `<div class="move-steps" data-no-drag>`
+	for _, to := range statuses {
+		if to == st || (st == "" && to == "ToDo") {
 			steps += `<span class="on">` + humanize(to) + `</span>`
 		} else {
 			steps += `<button data-on:click="` + attr(`@post('/act/move?task=`+t.Xid+`&to=`+to+`')`) + `">` + humanize(to) + `</button>`
@@ -584,17 +670,17 @@ func renderCard(v view, t gen.ProjectTasks) string {
 	}
 	steps += `</div>`
 	var b strings.Builder
-	b.WriteString(`<div class="` + cls + `" id="task-` + t.Xid + `">`)
-	b.WriteString(`<div class="flex items-start gap-2"><span class="flex-1 text-[0.9rem] font-medium">` + esc(t.Title) + `</span>`)
+	b.WriteString(`<article class="` + cls + `" id="task-` + t.Xid + `" data-key="` + t.Xid + `" aria-label="` + esc(t.Title) + `">`)
+	b.WriteString(`<div class="task-top"><span class="task-title">` + esc(t.Title) + `</span>`)
 	if p := s2(t.Priority); p != "" {
 		b.WriteString(`<ty-tag size="xs" flavor="` + priorityFlavor(p) + `">` + esc(humanize(p)) + `</ty-tag>`)
 	}
-	b.WriteString(`</div><div class="flex items-center gap-2">`)
-	b.WriteString(personSelect(taskAssignee(t), "Unassigned", `@post('/act/assign?task=`+t.Xid+`&to=' + (evt.detail.value || ''))`, `class="flex-1 min-w-0" title="Assignee"`))
-	b.WriteString(move(idx-1, "left", "Move back") + move(idx+1, "right", "Move forward"))
-	b.WriteString(`<button class="icon-btn danger" title="Delete" data-on:click="` +
+	b.WriteString(`</div><div class="task-foot">`)
+	b.WriteString(avatar(personByXID(taskAssignee(t)), "sm"))
+	b.WriteString(personSelect(taskAssignee(t), "Unassigned", `@post('/act/assign?task=`+t.Xid+`&to=' + (evt.detail.value || ''))`, `class="task-assignee" title="Assignee" data-no-drag`))
+	b.WriteString(`<button class="icon-btn danger" title="Delete task" data-no-drag data-on:click="` +
 		attr(`@post('/act/delete-task?task=`+t.Xid+`')`) + `">` + icon("trash", `size="sm"`) + `</button>`)
-	b.WriteString(`</div>` + steps + `</div>`)
+	b.WriteString(`</div>` + steps + `</article>`)
 	return b.String()
 }
 
@@ -606,11 +692,17 @@ func renderPanel(v view, p gen.ProjectProjects) string {
 	var b strings.Builder
 	b.WriteString(`<aside class="w-80 shrink-0 divider-l overflow-y-auto p-5 flex flex-col gap-7">`)
 
-	b.WriteString(`<section class="flex flex-col gap-2"><span class="section-title">About</span>
-<ty-textarea size="sm" rows="2" resize="none" value="` + esc(p.Description) + `"></ty-textarea>
-<div class="flex justify-end"><ty-button size="sm" flavor="neutral" appearance="outlined" data-on:click="` +
-		attr(`$desc = el.closest('section').querySelector('ty-textarea').value; @post('/act/describe')`) + `">` +
-		icon("save", `slot="start" size="sm"`) + `Save</ty-button></div></section>`)
+	// About: the text comes from the live repaint; the textarea exists only
+	// while editing and is seeded from that text when Edit is pressed, so it
+	// never opens on a stale value and a repaint never clobbers typing.
+	b.WriteString(`<section class="flex flex-col gap-2"><div class="flex items-center"><span class="section-title flex-1">About</span>` +
+		`<button class="icon-btn" title="Edit the description" data-show="!$editingDesc" data-on:click="` +
+		attr(`$desc = el.closest('section').querySelector('.about-text').dataset.desc; $editingDesc = true`) + `">` + icon("pencil", `size="sm"`) + `</button></div>` +
+		`<p class="about-text" data-show="!$editingDesc" data-desc="` + esc(p.Description) + `">` + esc(orDash(p.Description)) + `</p>` +
+		`<div class="flex flex-col gap-2" data-show="$editingDesc" style="display:none">` +
+		`<ty-textarea size="sm" rows="3" resize="none" maxlength="` + fmt.Sprint(descMax) + `" data-bind="desc"></ty-textarea>` +
+		`<div class="flex justify-end gap-2"><ty-button size="sm" flavor="neutral" appearance="ghost" data-on:click="$editingDesc = false">Cancel</ty-button>` +
+		`<ty-button size="sm" flavor="primary" data-on:click="@post('/act/describe')">` + icon("save", `slot="start" size="sm"`) + `Save</ty-button></div></div></section>`)
 
 	b.WriteString(`<section class="flex flex-col gap-2" data-tour="roles"><span class="section-title">People and roles</span>`)
 	person := func(x ref, roleKey string) {
@@ -652,10 +744,8 @@ func renderPanel(v view, p gen.ProjectProjects) string {
 		}
 	}
 	for _, w := range v.Workload {
-		name := s2(w.Person)
-		if name == "" {
-			name = "unassigned"
-		} else if p := personByKey(name); p.Key == name {
+		name := "unassigned"
+		if p := personByXID(s2(w.Person)); p != nil {
 			name = p.Name
 		}
 		b.WriteString(fmt.Sprintf(`<div class="flex items-center gap-2 text-[0.84rem]"><span class="w-20 truncate soft">%s</span>

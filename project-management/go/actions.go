@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"strings"
@@ -112,6 +113,10 @@ func (s *server) handleAct(w http.ResponseWriter, r *http.Request) {
 			a = answer{Message: "A task needs a title."}
 			break
 		}
+		if len([]rune(title)) > titleMax {
+			a = answer{Message: fmt.Sprintf("A task title is at most %d characters.", titleMax)}
+			break
+		}
 		t := map[string]any{"xid": synthigy.NewXID(), "title": title, "status": "ToDo", "priority": "Medium"}
 		s.writers.wrote(t["xid"].(string), me.XID)
 		if sig.NewAssignee != "" {
@@ -137,8 +142,16 @@ func (s *server) handleAct(w http.ResponseWriter, r *http.Request) {
 		a = engineAnswer(s.revoke(ctx, as, sig.Project, q.Get("role"), q.Get("who")),
 			personName(q.Get("who"))+" no longer has that role.")
 	case "describe":
-		_, err := synthigy.Sync(ctx, "project", map[string]any{"xid": sig.Project, "description": sig.Desc}, as)
+		desc := strings.TrimSpace(sig.Desc)
+		if len([]rune(desc)) > descMax {
+			a = answer{Message: fmt.Sprintf("A description is at most %d characters.", descMax)}
+			break
+		}
+		_, err := synthigy.Sync(ctx, "project", map[string]any{"xid": sig.Project, "description": desc}, as)
 		a = engineAnswer(err, "Description saved.")
+		if a.OK {
+			reset["editingDesc"] = false
+		}
 	case "delete-project":
 		ok, err := gen.API.Project.Delete(ctx, sig.Project, as)
 		if err == nil && !ok {
@@ -155,6 +168,11 @@ func (s *server) handleAct(w http.ResponseWriter, r *http.Request) {
 	sse.PatchElements(renderToast(&a))
 	if len(reset) > 0 {
 		sse.MarshalAndPatchSignals(reset)
+	}
+	// A refused drop changes nothing on the board, so no repaint tells the
+	// lane it was refused: say so, and the card goes back where it was.
+	if !a.OK && strings.HasSuffix(r.URL.Path, "/move") {
+		sse.ExecuteScript(`document.querySelectorAll('ty-sortable').forEach(function (l) { l.settle && l.settle('rejected') })`)
 	}
 }
 
