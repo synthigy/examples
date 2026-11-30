@@ -147,6 +147,11 @@ html[data-theme="light"] footer {
   background: var(--gh-ink); border-top: 0; color: #a39d92;
 }
 html[data-theme="light"] footer a { color: #c9cdff; }
+/* the tools dock sits on that ink footer: ink chips, brand blue on hover */
+html[data-theme="light"] #footer-tools {
+  --syn-dock-bg: #1d1c1a; --syn-dock-bg-hover: #262522; --syn-dock-fg: #f3efe6; --syn-dock-muted: #a39d92;
+  --syn-dock-border: #34322e; --syn-dock-divider: #2a2926; --syn-dock-font: var(--gh-font-body);
+}
 html[data-theme="light"] .footer-credit {
   color: #8a857c; font: 0.68rem/1.4 var(--gh-font-mono); letter-spacing: 0.04em;
 }

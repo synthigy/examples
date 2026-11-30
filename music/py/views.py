@@ -17,7 +17,7 @@ from pathlib import Path
 
 from icons import icon
 
-TYRELL = "1.0.0-TC55"  # every example pins the same version: examples/shared/README.md
+TYRELL = "1.0.0-rc.22"  # every example pins the same version: examples/shared/README.md
 DATASTAR = "v1.0.2"
 # The tools rail's components talk to the Synthigy engine directly, not to
 # this BFF (see examples/shared/README.md) — a demo running standalone (no
@@ -470,11 +470,11 @@ def albums_page(user, initial: list[dict], term: str, hits: bool,
           {sdk_chip("await aclient().stack(MusicAlbumInput) + nested artist")}
         </div>
         <div class="flex gap-2 items-center flex-wrap">
-          <ty-input size="sm" placeholder="Album title *" class="flex-1 min-w-[180px]"
+          <ty-input size="sm" placeholder="Album title *" maxlength="120" class="flex-1 min-w-[180px]"
             data-bind="album_title"></ty-input>
-          <ty-input size="sm" placeholder="Artist *" class="flex-1 min-w-[140px]"
+          <ty-input size="sm" placeholder="Artist *" maxlength="80" class="flex-1 min-w-[140px]"
             data-bind="album_artist"></ty-input>
-          <ty-input size="sm" placeholder="One-line blurb" class="flex-[2] min-w-[200px]"
+          <ty-input size="sm" placeholder="One-line blurb" maxlength="200" class="flex-[2] min-w-[200px]"
             data-bind="album_blurb"
             data-on:keydown="evt.key==='Enter' && @post('/albums/new')"></ty-input>
           <ty-button size="sm" flavor="primary" data-on:click="@post('/albums/new')">
@@ -610,8 +610,8 @@ def album_detail_card(a: dict) -> str:
           {track_html}
           <div class="pt-4">
             <div class="flex items-center gap-2">
-              <ty-input size="sm" placeholder="Track title" class="flex-1" data-bind="track_title"></ty-input>
-              <ty-input size="sm" placeholder="3:45" class="w-[70px]" data-bind="track_length"></ty-input>
+              <ty-input size="sm" placeholder="Track title" maxlength="120" class="flex-1" data-bind="track_title"></ty-input>
+              <ty-input size="sm" placeholder="3:45" maxlength="5" inputmode="numeric" class="w-[70px]" data-bind="track_length"></ty-input>
               <ty-button size="sm" flavor="neutral" appearance="outlined"
                 data-on:click="@post('/albums/{esc(xid)}/tracks')">
                 {icon("plus","sm","start")}Add
@@ -630,7 +630,7 @@ def album_detail_card(a: dict) -> str:
             {sdk_chip("await stack() / sync() / slice()")}</div>
           <div class="py-3 flex flex-wrap gap-1.5 items-center" data-tour="genres">{genre_html}</div>
           <div class="flex items-center gap-2">
-            <ty-input size="sm" placeholder="Add genre…" class="flex-1" data-bind="genre_label"
+            <ty-input size="sm" placeholder="Add genre…" maxlength="40" class="flex-1" data-bind="genre_label"
               data-on:keydown="evt.key==='Enter' && @post('/albums/{esc(xid)}/genres')"></ty-input>
             <ty-button action pill size="sm" flavor="neutral" appearance="outlined"
               data-on:click="@post('/albums/{esc(xid)}/genres')">{icon("plus","sm")}

@@ -30,6 +30,7 @@ Optional:     SYNTHIGY_ENDPOINT (default http://localhost:7887),
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 
 from datastar_py.consts import ElementPatchMode as Mode
@@ -301,6 +302,28 @@ async def albums_search(request: Request, q: str = "", limit: int = PER_PAGE,
     ])
 
 
+# ── what a write may hold ────────────────────────────────────────────────
+# Checked here, so a hand-made request is held to the same rules as the form.
+
+LIMITS = {"title": 120, "artist": 80, "blurb": 200, "genre": 40}
+_LENGTH = re.compile(r"^(\d{1,2}):([0-5]\d)$")
+
+
+def _too_long(**fields: str) -> str | None:
+    for name, value in fields.items():
+        if len(value) > LIMITS[name]:
+            return f"{name.capitalize()} is at most {LIMITS[name]} characters"
+    return None
+
+
+def _track_length(raw: str) -> str | None:
+    """m:ss (or mm:ss), normalised — "3:5" is refused, "03:45" becomes "3:45"."""
+    m = _LENGTH.match(raw)
+    if not m:
+        return None
+    return f"{int(m.group(1))}:{m.group(2)}"
+
+
 # ── writes ───────────────────────────────────────────────────────────────
 # None of these repaint data. They write, toast, and let the watches do the
 # rest — the same event stream every open tab is already on.
@@ -316,6 +339,8 @@ async def create_album(request: Request, signals: ReadSignals):
     blurb = (s.get("album_blurb") or "").strip()
     if not title or not artist:
         return DatastarResponse([_toast("Album needs a title and an artist", "danger")])
+    if msg := _too_long(title=title, artist=artist, blurb=blurb):
+        return DatastarResponse([_toast(msg, "danger")])
     axid = det_xid("album", artist, title)  # same identity scheme as seed.py
     album = {
         "xid": axid, "title": title, "blurb": blurb or None, "plays": 0,
@@ -374,11 +399,17 @@ async def add_track(request: Request, xid: str, signals: ReadSignals):
     title = (s.get("track_title") or "").strip()
     if not title:
         return DatastarResponse([_toast("Track needs a title", "danger")])
+    if msg := _too_long(title=title):
+        return DatastarResponse([_toast(msg, "danger")])
+    raw_length = (s.get("track_length") or "").strip()
+    length = _track_length(raw_length) if raw_length else None
+    if raw_length and not length:
+        return DatastarResponse([_toast("Length is minutes:seconds, like 3:45", "danger")])
     track = {
         # Same deterministic identity the seed uses → re-adding upserts.
         "xid": det_xid("track", xid, title),
         "title": title,
-        "length": (s.get("track_length") or "").strip() or None,
+        "length": length,
         "explicit": bool(s.get("track_explicit")),
         "album": {"xid": xid},          # nested write: link to the parent
     }
@@ -415,6 +446,8 @@ async def add_genre(request: Request, xid: str, signals: ReadSignals):
     label = ((signals or {}).get("genre_label") or "").strip()
     if not label:
         return DatastarResponse([_toast("Genre needs a label", "danger")])
+    if msg := _too_long(genre=label):
+        return DatastarResponse([_toast(msg, "danger")])
     try:
         # stack = ADDITIVE: links this genre, leaves the others alone.
         # (sync would REPLACE the album's genre link-set.)
