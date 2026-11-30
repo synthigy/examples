@@ -8,9 +8,8 @@ music_album (plays > ?min_plays:int=-1, limit ?limit:int=20, offset ?offset:int=
   blurb
   plays
   cover
-  _count
-    tracks:tracks
-    artists:artists
+  track_count: count(tracks)
+  artist_count: count(artists)
   ->artists
     xid
     name

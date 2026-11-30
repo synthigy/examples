@@ -9,8 +9,7 @@ chat_room (order by name asc)
   xid
   name
   description
-  _count
-    members:members
+  headcount: count(members)
   ->members (order by name asc)
     xid
     name

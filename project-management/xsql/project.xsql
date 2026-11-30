@@ -1,9 +1,8 @@
 @workspace "Project Management"
 
 @search projects
-@description "Projects the acting user may read, with everyone who holds a
-role in them. Which projects come back is the project's read guard, not this
-query: owner, managers, members and viewers each have one."
+@description "Projects the acting user may read, with their owner and members.
+Which projects come back is the project's read guard, not this query."
 @namespace project
 @watch
 project (order by name asc)

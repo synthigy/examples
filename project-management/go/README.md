@@ -90,7 +90,7 @@ synthigy exec -- go run .
 
 `./setup` comes first because the generator needs the model on the server,
 and it builds without the generated code. It deploys
-[`project-management@0.2.0`](../../datasets/project-management/) with the
+[`project-management@0.2.1`](../../datasets/project-management/) with the
 SDK's `deploy`, then seeds [`seed.json`](../../datasets/project-management/seed.json).
 It is re-runnable: a person or project already carrying one of these names is
 reused, never duplicated, and tasks are seeded only into projects it created.

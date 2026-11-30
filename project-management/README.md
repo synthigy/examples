@@ -13,7 +13,7 @@ project-management/
 ├── tour.json           the guided tour (page steps + modeler + console)
 └── go/                 Go + Datastar + Tyrell BFF
 datasets/project-management/
-├── project-management@0.2.0.json   the model, guards included
+├── project-management@0.2.1.json   the model, guards included
 └── seed.json                       the cast, projects, roles and tasks
 ```
 

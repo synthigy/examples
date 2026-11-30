@@ -59,13 +59,12 @@ async function probe(): Promise<DemoState> {
   let dataset: DemoState["dataset"] = null
   try {
     // `_order_by` as an array-of-tuples (what the SDK's own Args type
-    // declares) INTERNAL_ERRORs on a relation's args here — proven live,
-    // bisected against `_where`/`_limit` alone (both fine on their own).
+    // declares) INTERNAL_ERRORs on a relation's args here — proven live.
     // The plain-object form `{ field: "desc" }` is what actually works.
     const row = await client().get("Dataset", { xid }, {
       xid: null, name: null,
       versions: {
-        args: { _where: { deployed: { _eq: true } }, _order_by: { deployed_on: "desc" }, _limit: 1 },
+        args: { deployed: { _eq: true }, _order_by: { deployed_on: "desc" }, _limit: 1 },
         selections: { xid: null, name: null, deployed: null },
       },
     } as any) as any

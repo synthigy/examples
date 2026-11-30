@@ -1,0 +1,18 @@
+{
+  "app": "movies-php",
+  "clientId": "movies-php-app",
+  "kind": "service",
+  "signIn": {
+    "callbackPaths": [
+      "/auth/callback"
+    ]
+  },
+  "rootDir": "movies/php",
+  "buildCommand": "mkdir -p out && docker build --platform linux/amd64 -t movies-php . && docker save -o out/movies-php.tar movies-php",
+  "image": "out/movies-php.tar",
+  "resources": {
+    "memoryMB": 128,
+    "cpuMillicores": 250
+  },
+  "description": "Movies PHP demo as a Synthigy App"
+}

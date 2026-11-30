@@ -142,7 +142,11 @@ tour" to the page the first step lives on.
 
 1. Serve `/tools-rail.js`, `/scenario.js`, `/tour.js` and `/chrome.js` from
    here (`application/javascript`, no-store), `/theme.css` (`text/css`), and
-   `/tour.json` from `<domain>/`.
+   `/tour.json` from `<domain>/`. The paths resolve as `../..` of the port's
+   directory, so they work both from the source tree and inside an app image:
+   `apps/*.app.json` buildCommands run `scripts/stage-app-assets.sh` to copy
+   this directory (and the domain's `tour.json`/`xsql/`/`brand/`) into the
+   image at the same relative spot.
 2. Add the config + script tags above before `</body>`.
 3. Put `data-tour` attributes in the server-side render, and a "Take the
    tour" link to `?tour=1`.

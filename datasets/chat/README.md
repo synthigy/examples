@@ -1,7 +1,13 @@
 # Synthigy Chat — dataset export
 
-`synthigy-chat@0.1.3.json` — transit-serialized dataset version (same format as
+`synthigy-chat@0.1.6.json` — transit-serialized dataset version (same format as
 the project-management datasets): `{:euuid :name :xid :dataset :model}`.
+
+## 0.1.6: User matches the engine
+
+The `User` copy is the one Synthigy core and Synthigy Apps ship (Display Name,
+the audit fields), so deploying Chat no longer deactivates anything on User.
+0.1.3 to 0.1.5 are kept for reference.
 
 ## 0.1.3: rooms of its own
 

@@ -1,0 +1,13 @@
+{
+  "app": "project-management",
+  "clientId": "project-management-app",
+  "kind": "service",
+  "rootDir": "project-management/go",
+  "buildCommand": "sh ../../scripts/stage-app-assets.sh . assets --datasets && mkdir -p out && GOWORK=off KO_DOCKER_REPO=example.invalid/project-management ko build --bare --platform linux/amd64 --push=false --tarball out/project-management.tar .",
+  "image": "out/project-management.tar",
+  "resources": {
+    "memoryMB": 256,
+    "cpuMillicores": 500
+  },
+  "description": "Project management Go BFF as a Synthigy App (ko image, no Dockerfile)"
+}

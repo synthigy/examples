@@ -10,6 +10,7 @@ package main
 
 import (
 	"context"
+	"io/fs"
 	"log"
 	"net/http"
 	"os"
@@ -97,18 +98,59 @@ type errMissing string
 
 func (e errMissing) Error() string { return "user " + string(e) + " not found — run: go run ./setup" }
 
-// sharedDir resolves examples/shared/ relative to THIS source file rather
-// than the working directory, so `go run .` and a built binary invoked from
-// anywhere both find it — see examples/shared/README.md.
-func sharedDir() string {
+// sharedRoot and domainRoot point at examples/shared/ and this domain's
+// directory. In dev they resolve relative to THIS source file rather than the
+// working directory, so `go run .` and a built binary invoked from anywhere
+// both find them — see examples/shared/README.md. In the ko-built app image
+// (which ships only the binary) the source path is gone, so init falls back to
+// the copy staged into assets/ by scripts/stage-app-assets.sh and embedded in
+// assets.go.
+var sharedRoot, domainRoot string
+
+func init() {
 	_, file, _, _ := runtime.Caller(0)
-	return filepath.Join(filepath.Dir(file), "..", "..", "shared")
+	dir := filepath.Dir(file)
+	if _, err := os.Stat(filepath.Join(dir, "..", "..", "shared")); err == nil {
+		sharedRoot = filepath.Join(dir, "..", "..", "shared")
+		domainRoot = filepath.Join(dir, "..")
+		return
+	}
+	tmp, err := os.MkdirTemp("", "examples-assets-")
+	if err != nil {
+		log.Fatalf("extract embedded assets: %v", err)
+	}
+	err = fs.WalkDir(assetsFS, "assets", func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			return nil
+		}
+		data, err := assetsFS.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		dst := filepath.Join(tmp, strings.TrimPrefix(p, "assets/"))
+		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+			return err
+		}
+		return os.WriteFile(dst, data, 0o644)
+	})
+	if err != nil {
+		log.Fatalf("extract embedded assets: %v", err)
+	}
+	sharedRoot = filepath.Join(tmp, "shared")
+	domainRoot = tmp
+	demo.SetAssetRoot(tmp)
+}
+
+func sharedDir() string {
+	return sharedRoot
 }
 
 // domainFile resolves a file of this domain (tour.json, xsql/) the same way.
 func domainFile(parts ...string) string {
-	_, file, _, _ := runtime.Caller(0)
-	return filepath.Join(append([]string{filepath.Dir(file), ".."}, parts...)...)
+	return filepath.Join(append([]string{domainRoot}, parts...)...)
 }
 
 // handleShared serves one file from examples/shared/ (tools-rail.js,

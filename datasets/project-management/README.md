@@ -1,10 +1,16 @@
 # Project Management — dataset
 
-`project-management@0.2.0.json` — transit-serialized dataset version (the
+`project-management@0.2.1.json` — transit-serialized dataset version (the
 modeler's export format): `{:euuid :name :xid :dataset :model}`.
 `seed.json` — the cast, the projects with everyone's role, and the tasks, all
 by name; [`../../project-management/go/setup`](../../project-management/go/setup/)
 resolves the names and writes them.
+
+## 0.2.1: User matches the engine
+
+Same model as 0.2.0; the `User` copy is now the one Synthigy core and Synthigy
+Apps ship (Display Name and the audit fields back, the stray Owner gone), so
+deploying it no longer deactivates anything on User.
 
 ## 0.2.0: roles are relations
 

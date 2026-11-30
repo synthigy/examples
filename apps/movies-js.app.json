@@ -1,0 +1,18 @@
+{
+  "app": "movies-js",
+  "clientId": "movies-js-app",
+  "kind": "service",
+  "signIn": {
+    "callbackPaths": [
+      "/auth/callback"
+    ]
+  },
+  "rootDir": "movies/js",
+  "buildCommand": "sh ../../scripts/stage-app-assets.sh . .appstage --datasets && mkdir -p out && docker build --platform linux/amd64 -t movies-js . && docker save -o out/movies-js.tar movies-js && rm -rf .appstage",
+  "image": "out/movies-js.tar",
+  "resources": {
+    "memoryMB": 256,
+    "cpuMillicores": 500
+  },
+  "description": "Movies JS demo (Node BFF + Datastar) as a Synthigy App"
+}

@@ -39,6 +39,13 @@ project-management/go/project-management-bff
 **/target/
 **/out/
 
+# Staged into a port's build context by scripts/stage-app-assets.sh when
+# `synthigy app pack` builds the image — the copies never get committed
+# (the sources stay in shared/ and <domain>/). See apps/*.app.json.
+**/.appstage/
+project-management/go/assets/*
+!project-management/go/assets/.gitkeep
+
 # Setup/teardown state: which dataset an example deployed and which IAM rows
 # it minted. Per-instance, never shared.
 **/.deploy.edn
@@ -64,6 +71,7 @@ project-management/go/project-management-bff
 # Editor / OS
 .idea/
 .vscode/
+.vibe/
 *.swp
 .DS_Store
 

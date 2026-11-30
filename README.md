@@ -36,6 +36,14 @@ datasets/<domain>/      model JSON, seed data, prep scripts
 shared/                 tools rail + guided tours, served by every demo
 scripts/                instance bootstrap, dependency check, dev helpers
 bench/                  benchmark harnesses (movies dataset)
+apps/                   one <domain>.app.json per port: deploy any demo as a Synthigy App
+                        (`synthigy app pack <name> && synthigy app deploy <name>`);
+                        each port's Dockerfile (or ko buildCommand) lives beside it.
+                        The buildCommand first runs scripts/stage-app-assets.sh, which
+                        copies shared/ + the domain's tour.json/xsql/brand into the
+                        build context, so the tools rail, tour and /xsql routes work
+                        inside the container (the BFFs resolve them as ../.. of the
+                        app dir, i.e. the filesystem root in the image)
 ```
 
 ## Scripts
@@ -46,6 +54,7 @@ bench/                  benchmark harnesses (movies dataset)
 | `check-deps.sh` | Resolves every port against the published SDKs (CI runs it on push and weekly) |
 | `add-tools-redirect.sh <origin>…` | Registers a demo origin on the "Synthigy Tools" client (bootstrap does 5174–5177) |
 | `build-tooling.sh [--clean]` | Serves a local `@synthigy/tooling` build to every demo instead of the CDN one |
+| `stage-app-assets.sh <port-dir> [stage-dir]` | Copies shared/ + the domain's tour.json/xsql/brand into a port for `synthigy app pack` (run by each `apps/*.app.json` buildCommand) |
 | `dev-proxy.mjs` | One port in front of a demo and the engine, for an ngrok tunnel |
 | `landing.mjs` | The examples landing page (`landing/`) on :5170, links overridable from env |
 
