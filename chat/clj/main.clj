@@ -42,7 +42,7 @@
              "crown" L/crown "users" L/users "user-plus" L/user-plus "hash" L/hash
              "plus" L/plus "chart" L/chart-column "shield" L/shield-check
              "lock" L/lock "alert" L/circle-alert "eye" L/eye "sigma" L/sigma
-             "bell" L/bell "back" L/arrow-left})
+             "bell" L/bell "back" L/arrow-left "compass" L/compass})
 
 (defn icon [nm & {:keys [size cls] :or {size "sm"}}]
   [:ty-icon (cond-> {:size size} cls (assoc :class cls))
@@ -111,8 +111,19 @@
     (message/list {:rooms (vec room-xids)} :acting-as (user-xid user-key))
     []))
 
+(def message-max 2000)
+
+(defn check-content
+  "A message is some text, at most message-max characters. Checked here, so a
+  hand-made request is held to the same rule as the composer."
+  [content]
+  (let [c (str/trim (or content ""))]
+    (cond (str/blank? c) (throw (ex-info "A message can't be empty." {}))
+          (> (count c) message-max) (throw (ex-info (str "At most " message-max " characters.") {}))
+          :else c)))
+
 (defn send-message! [user-key room-xid content]
-  (when-not (str/blank? content)
+  (let [content (check-content content)]
     ;; `author` is a user-typed attribute, which the engine expands into a
     ;; to-one relation — write it as one, never as an internal row id.
     (syn/sync "Chat Message"
@@ -123,7 +134,7 @@
               :acting-as (user-xid user-key))))
 
 (defn edit-message! [user-key xid content]
-  (syn/stack "Chat Message" {:xid xid :content content}
+  (syn/stack "Chat Message" {:xid xid :content (check-content content)}
              :acting-as (user-xid user-key)))
 
 (defn delete-message! [user-key xid]
@@ -159,6 +170,8 @@
   (let [u (user-xid user-key)]
     (when (str/blank? room-name)
       (throw (ex-info "A room needs a name." {})))
+    (when (> (count (str/trim room-name)) 60)
+      (throw (ex-info "A room name is at most 60 characters." {})))
     (syn/sync "Chat Room" {:xid (core/new-xid) :name (str/trim room-name)
                            :description (when-not (str/blank? description) description)
                            :administrators [{:xid u}] :members [{:xid u}]})))
@@ -190,11 +203,19 @@
 (def avatar-hue {"alice" 215 "bob" 150 "charlie" 35 "diana" 320})
 
 (defn avatar [name size]
-  (let [hue (avatar-hue name (mod (hash (str name)) 360))]
+  (let [hue (avatar-hue (str/lower-case (str name)) (mod (hash (str name)) 360))]
     [:div.shrink-0.rounded-full.grid.place-items-center.font-semibold.select-none
      {:class size
       :style (str "background:oklch(0.42 0.11 " hue ");color:oklch(0.93 0.05 " hue ")")}
-     (str/upper-case (subs (str name) 0 1))]))
+     (str/upper-case (subs (str name) 0 (min 1 (count (str name)))))]))
+
+(defn display-name [k] (if (str/blank? k) "?" (str (str/upper-case (subs k 0 1)) (subs k 1))))
+
+(defn person-key
+  "The cast's handle for a user xid. A user's name is not readable through a
+  relation for everyone, so the app names its cast itself."
+  [xid fallback]
+  (or (some (fn [[k p]] (when (= xid (:xid p)) k)) @people) fallback "?"))
 
 (defn xids [people] (set (map :xid people)))
 
@@ -234,62 +255,111 @@
   (let [uid (user-xid user-key)
         readable (into {} (map (juxt :room :messages)) stats)
         total (reduce + 0 (vals unread))]
-    [:nav#rooms.flex.flex-col.gap-1 {:data-tour "rooms"}
-     [:a.flex.items-center.justify-between.px-3.py-2.rounded-lg.text-sm
-      {:href (url "/" :user user-key :room "all") "data-on:click" (go "room" "all")
-       :class (if (= "all" active) "ty-bg-secondary ty-text-secondary++" "ty-text- hover:ty-text")}
-      [:span.flex.items-center.gap-2 (icon "chat" :size "xs") "All rooms"]
-      [:span.t11.ty-text-- (reduce + 0 (vals readable))]]
+    [:nav#rooms.flex.flex-col.gap-0.5 {:data-tour "rooms"}
+     [:a.nav-link.room-link {:href (url "/" :user user-key :room "all") "data-on:click" (go "room" "all")
+                             :aria-current (when (= "all" active) "page")}
+      (icon "chat" :size "sm") [:span.grow "All rooms"]
+      (when (pos? total) [:ty-tag {:size "xs" :flavor "danger" :title "unread"} (str total)])
+      [:span.section-count (reduce + 0 (vals readable))]]
      (for [r rooms]
-       [:a.flex.flex-col.gap-1.px-3.py-2.rounded-lg
+       [:a.nav-link.room-link.flex-col.items-stretch
         {:href (url "/" :user user-key :room (:xid r)) "data-on:click" (go "room" (:xid r))
-         :class (if (= (:xid r) active) "ty-bg-secondary ty-text-secondary++" "ty-text- hover:ty-text")}
-        [:span.flex.items-center.justify-between.text-sm.font-medium
-         [:span.flex.items-center.gap-1 (icon "hash" :size "xs") (:name r)
-          (when (pos? (get unread (:xid r) 0))
-            [:ty-tag {:size "xs" :flavor "danger" :title "unread"} (str (get unread (:xid r)))])]
-         [:span.room-stats.flex.items-center.gap-2.t11.ty-text--
-          [:span {:title "members"} (icon "users" :size "xs") " " (:member_count r 0)]
-          [:span {:title "messages you can read"} (icon "chat" :size "xs") " " (readable (:name r) 0)]]]
-        [:span.room-access (access-chip (access uid r))]])
+         :aria-current (when (= (:xid r) active) "page")}
+        [:span.flex.items-center.gap-2
+         (icon "hash" :size "sm") [:span.grow (:name r)]
+         (when (pos? (get unread (:xid r) 0))
+           [:ty-tag {:size "xs" :flavor "danger" :title "unread"} (str (get unread (:xid r)))])
+         [:span.section-count {:title "messages you can read"} (readable (:name r) 0)]]
+        [:span.room-sub.flex.items-center.gap-3
+         [:span.room-access (access-chip (access uid r))]
+         [:span.room-stats.flex.items-center.gap-1 {:title "members"} (icon "users" :size "xs") (:member_count r 0)]]])
      (when (empty? rooms)
-       [:div.t13.ty-text--.px-3.py-2 "No room lets you in yet."])
+       [:div.hint.px-3.py-2 "No room lets you in yet."])
      ;; the tab title carries the unread total; re-run on every render
      [:div {:id (str "title-" (System/nanoTime)) :hidden true
             "data-init" (str "document.title=" (json/write-str (str (when (pos? total) (str "(" total ") "))
-                                                                    "Synthigy Chat · " user-key)))}]]))
+                                                                    "chat · " (display-name user-key))))}]]))
 
-(defn msg-row [user-key rooms show-room? {:keys [xid content published-on author chat-room]}]
-  (let [uid   (user-xid user-key)
-        name  (or (:name author) "?")
-        mine? (= uid (:xid author))
-        r     (first (filter #(= (:xid chat-room) (:xid %)) rooms))
-        admin? (and r (= :admin (access uid r)))]
-    [:div.group.flex.items-start.gap-2 {:class (when mine? "flex-row-reverse")}
-     (avatar name "w-8 h-8 text-xs")
-     [:div.flex.flex-col.gap-1.bw {:class (if mine? "items-end" "items-start")}
-      [:div.flex.items-center.gap-2.text-xs.px-1
-       [:span.font-semibold.ty-text+ name]
-       (when show-room?
-         [:ty-tag {:size "xs" :flavor "secondary"} (str "#" (:name chat-room))])
-       [:span.ty-text-- (time-str published-on)]]
-      [:div.px-3.py-1.rounded-2xl.t13.leading-snug.shadow-sm.break-words
-       {:class (if mine?
-                 "ty-bg-primary ty-text-primary++ rounded-br-sm"
-                 "ty-elevated rounded-bl-sm")}
-       content]
-      [:div.flex.gap-1.opacity-0.group-hover:opacity-100.transition-opacity
-       [:ty-button {:size "xs" :appearance "ghost" :flavor "neutral" :title "History"
-                    "data-on:click" (str "@get('" (url "/history" :user user-key :msg xid) "')")} (icon "clock" :size "xs")]
-       (when mine?
-         [:ty-button {:size "xs" :appearance "ghost" :flavor "neutral" :title "Edit"
-                      "data-on:click" (str "@get('" (url "/edit-form" :user user-key :msg xid) "')")} (icon "pencil" :size "xs")])
-       (when (or mine? admin?)
-         [:ty-button {:size "xs" :appearance "ghost" :flavor "danger"
-                      :title (if mine? "Delete" "Delete as room administrator")
-                      :data-tour (when (and admin? (not mine?)) "moderate")
-                      "data-on:click" (str "@post('" (url "/delete" :user user-key :msg xid) "')")}
-          (icon (if (and admin? (not mine?)) "shield" "trash") :size "xs")])]]]))
+(declare room-of)
+
+(defn instant [t] (try (java.time.Instant/parse (str t)) (catch Exception _ nil)))
+
+(defn day-label [t]
+  (if-let [i (instant t)]
+    (let [d (.toLocalDate (.atZone i (java.time.ZoneId/systemDefault)))
+          today (java.time.LocalDate/now)]
+      (cond (= d today) "Today"
+            (= d (.minusDays today 1)) "Yesterday"
+            :else (.format d (java.time.format.DateTimeFormatter/ofPattern "EEE, d MMM yyyy" java.util.Locale/ENGLISH))))
+    (subs (str t) 0 (min 10 (count (str t))))))
+
+(defn clock [t]
+  (if-let [i (instant t)]
+    (.format (.atZone i (java.time.ZoneId/systemDefault)) (java.time.format.DateTimeFormatter/ofPattern "HH:mm"))
+    (hhmm t)))
+
+(defn msg-groups
+  "Consecutive messages by one author, in one room, within five minutes, read
+  as one group: one name, one avatar."
+  [msgs]
+  (reduce (fn [gs m]
+            (let [g (peek gs) prev (peek (:msgs g))
+                  same? (and prev
+                             (= (get-in m [:author :xid]) (get-in prev [:author :xid]))
+                             (= (room-of m) (room-of prev))
+                             (= (day-label (:published-on m)) (day-label (:published-on prev)))
+                             (let [a (instant (:published-on prev)) b (instant (:published-on m))]
+                               (and a b (< (.getSeconds (java.time.Duration/between a b)) 300))))]
+              (if same?
+                (conj (pop gs) (update g :msgs conj m))
+                (conj gs {:msgs [m]}))))
+          [] msgs))
+
+(defn msg-row [user-key rooms {:keys [xid content published-on author chat-room]}]
+  (let [uid    (user-xid user-key)
+        mine?  (= uid (:xid author))
+        r      (first (filter #(= (:xid chat-room) (:xid %)) rooms))
+        admin? (and r (= :admin (access uid r)))
+        save   "@post('/edit?user=' + encodeURIComponent($user))"]
+    [:div.msg {:id (str "m-" xid)}
+     [:div.bubble {"data-show" (str "$editId !== '" xid "'") :title (time-str published-on)} content]
+     (when mine?
+       ;; the editor lives in the message; /edit-form seeds it with the text
+       ;; as it is now, read as this user
+       [:div.msg-edit {"data-show" (str "$editId === '" xid "'") :style {:display "none"}}
+        [:ty-textarea {"data-bind" "editText" :size "sm" :rows "2" :resize "none" :maxlength "2000"
+                       "data-on:keydown" (str "evt.target===el && (evt.key==='Escape' ? ($editId='') : "
+                                              "evt.key==='Enter' && !evt.shiftKey && !evt.isComposing "
+                                              "&& (evt.preventDefault(), " save "))")}]
+        [:div.flex.items-center.justify-end.gap-2.mt-1.5
+         [:span.hint.mr-auto "Enter saves · Esc cancels"]
+         [:ty-button {:size "sm" :appearance "ghost" :flavor "neutral" "data-on:click" "$editId=''"} "Cancel"]
+         [:ty-button {:size "sm" :flavor "primary" "data-on:click" save} "Save"]]])
+     [:div.msg-actions {"data-show" (str "$editId !== '" xid "'")}
+      [:button.icon-btn {:title "History"
+                         "data-on:click" (str "@get('" (url "/history" :user user-key :msg xid) "')")} (icon "clock" :size "xs")]
+      (when mine?
+        [:button.icon-btn {:title "Edit"
+                           "data-on:click" (str "@get('" (url "/edit-form" :user user-key :msg xid) "')")} (icon "pencil" :size "xs")])
+      (when (or mine? admin?)
+        [:button.icon-btn.danger
+         {:title (if mine? "Delete" "Delete as room administrator")
+          :data-tour (when (and admin? (not mine?)) "moderate")
+          "data-on:click" (str "@post('" (url "/delete" :user user-key :msg xid) "')")}
+         (icon (if (and admin? (not mine?)) "shield" "trash") :size "xs")])]]))
+
+(defn msg-group [user-key rooms show-room? {:keys [msgs]}]
+  (let [{:keys [author chat-room published-on]} (first msgs)
+        k     (person-key (:xid author) (:name author))
+        mine? (= (user-xid user-key) (:xid author))]
+    [:div.msg-group {:class (when mine? "mine")}
+     (avatar k "w-8 h-8 text-xs")
+     [:div.msg-col
+      [:div.msg-meta
+       [:span.msg-author (display-name k)]
+       (when show-room? [:span.msg-room (str "#" (:name chat-room))])
+       [:span.msg-time (clock published-on)]]
+      (for [m msgs] (msg-row user-key rooms m))]]))
 
 (defn deleted-panel [user-key rooms]
   ;; The message read guard: its author, the room's members and administrators.
@@ -325,7 +395,7 @@
 (defn messages-pane [user-key active rooms rows]
   (let [visible (xids rooms)
         gone?   (and (not= "all" active) (not (contains? visible active)))]
-    [:div#messages.flex.flex-col.gap-4.px-4.py-5
+    [:div#messages.flex.flex-col.gap-3.px-6.py-5
      (cond
        gone?
        [:div.flex.flex-col.items-center.gap-2.ty-text--.text-sm.text-center.py-10
@@ -333,7 +403,15 @@
         "This room is no longer visible to you — its guard just decided so."]
 
        (seq (in-view active rows))
-       (for [m (sort-by :published-on (in-view active rows))] (msg-row user-key rooms (= "all" active) m))
+       (let [groups (msg-groups (sort-by :published-on (in-view active rows)))]
+         (loop [gs groups day nil out []]
+           (if-let [g (first gs)]
+             (let [d (day-label (:published-on (first (:msgs g))))]
+               (recur (rest gs) d
+                      (cond-> out
+                        (not= d day) (conj [:div.day-sep [:span d]])
+                        true (conj (msg-group user-key rooms (= "all" active) g)))))
+             (seq out))))
 
        :else
        [:div.ty-text--.text-sm.text-center.py-10 "No messages in this view yet."])
@@ -347,31 +425,44 @@
      [:div {:id (str "end-" (System/currentTimeMillis))
             "data-init" "el.closest('ty-scroll-container')?.scrollToBottom?.(false)"}]]))
 
+(defn conv-head
+  "The conversation's title bar: the room, its description, and (below the
+  laptop width) the button that opens the room panel."
+  [_user-key active rooms]
+  (let [r (first (filter #(= active (:xid %)) rooms))]
+    [:div#conv-head.conv-head
+     (icon (if r "hash" "chat") :size "sm")
+     [:span.conv-name (if r (:name r) "All rooms")]
+     [:span.conv-desc (cond r (:description r)
+                            (= "all" active) "every room you can read, as one timeline")]
+     [:button.chat-info-btn.icon-btn {:title "Members and counts" "data-on:click" "$info = !$info"}
+      (icon "users" :size "sm")]]))
+
 (defn compose [user-key active rooms]
   (let [r    (first (filter #(= active (:xid %)) rooms))
-        send (str "@post('" (url "/send" :user user-key :room active) "')")]
-    [:div#compose.px-4.pt-3.pb-4.shrink-0 {:data-tour "compose" "data-signals" "{content:''}"}
+        send (str "$content.trim() && @post('" (url "/send" :user user-key :room active) "')")]
+    [:div#compose.composer-wrap {:data-tour "compose" "data-signals" "{content:''}"}
      (if-not r
-       [:ty-textarea {:size "sm" :rows "1" :resize "none" :disabled true
-                      :placeholder (if (= "all" active) "Pick a room on the left to send a message." "You cannot post here.")}]
+       [:div.composer.composer-off (icon "hash" :size "sm")
+        [:span (if (= "all" active) "Pick a room on the left to send a message." "You cannot post here.")]]
        [:div.flex.flex-col.gap-1.5
-        [:div.flex.items-end.gap-2
-         [:ty-textarea {"data-bind" "content" :size "sm" :rows "2" :resize "none" :class "flex-1"
-                        :min-height "44px" :max-height "160px"
+        [:div.composer
+         [:ty-textarea {"data-bind" "content" :size "sm" :rows "1" :resize "none" :class "flex-1" :maxlength "2000"
+                        :min-height "38px" :max-height "160px"
                         :placeholder (str "Message #" (:name r))
                         "data-on:keydown" (str "evt.key==='Enter' && !evt.shiftKey && !evt.isComposing "
                                                "&& (evt.preventDefault(), " send ")")}]
-         [:ty-button {:size "md" :flavor "primary" "data-on:click" send}
-          (icon "send" :size "sm") "Send"]]
-        [:div.flex.items-center.gap-2.t11.ty-text--.px-1
+         [:ty-button {:size "md" :flavor "primary" :title "Send" "data-attr:disabled" "!$content.trim()" "data-on:click" send}
+          (icon "send" :size "sm")]]
+        [:div.composer-hint
          (avatar user-key "w-4 h-4 text-[9px]")
-         [:span "as " [:b.ty-text- user-key] " in " [:b.ty-text- "#" (:name r)]]
+         [:span "as " [:b (display-name user-key)] " in " [:b "#" (:name r)]]
          [:span.hidden.md:inline "· Enter sends, Shift+Enter breaks the line"]]])]))
 
 (defn person-row [user-key room-xid admin-view? removable? {:keys [xid name]}]
   [:div.flex.items-center.gap-2.py-1
-   (avatar name "w-6 h-6 text-xs")
-   [:span.text-sm.flex-1 name]
+   (avatar (person-key xid name) "w-6 h-6 text-xs")
+   [:span.text-sm.flex-1 (display-name (person-key xid name))]
    (when removable?
      [:ty-button {:size "xs" :appearance "ghost" :flavor (if admin-view? "danger" "neutral")
                   :title (if admin-view? "Remove from the room" "Only administrators may — try it")
@@ -382,101 +473,96 @@
   (let [uid (user-xid user-key)
         r   (first (filter #(= active (:xid %)) rooms))]
     (if-not r
-      [:div#room-panel.t13.ty-text-- {:data-tour "members"}
+      [:div#room-panel.hint {:data-tour "members"}
        "Pick a room to see its administrators and members, and to try changing them."]
       (let [admin? (= :admin (access uid r))
             in-room (xids (:members r))
             candidates (remove #(contains? in-room (:xid %)) (vals @people))]
         [:div#room-panel.flex.flex-col.gap-4 {:data-tour "members"}
          [:div
-          [:div.flex.items-center.gap-1.font-semibold.ty-text+ (icon "hash" :size "xs") (:name r)]
-          (when (:description r) [:div.t13.ty-text-.mt-1 (:description r)])]
+          [:div.flex.items-center.gap-1.text-base.font-semibold (icon "hash" :size "sm") (:name r)]
+          (when (:description r) [:p.hint.mt-1 (:description r)])]
          [:div
-          [:div.flex.items-center.gap-1.t11.uppercase.tracking-wide.ty-text--.mb-1 (icon "crown" :size "xs") "Administrators"]
+          [:div.section-title.flex.items-center.gap-1.mb-1 (icon "crown" :size "xs") "Administrators"]
           (for [p (:administrators r)] (person-row user-key (:xid r) admin? false p))]
          [:div
-          [:div.flex.items-center.justify-between.t11.uppercase.tracking-wide.ty-text--.mb-1
+          [:div.section-title.flex.items-center.justify-between.mb-1
            [:span.flex.items-center.gap-1 (icon "users" :size "xs") "Members"]
-           [:span (count (:members r))]]
+           [:span.section-count (count (:members r))]]
           (for [p (:members r)] (person-row user-key (:xid r) admin? true p))
           (when (seq candidates)
             [:div.flex.gap-2.items-center.mt-2
              [:ty-select {:size "sm" :class "flex-1" :placeholder "Add someone…"
                           "data-on:change" "$newMember = evt.detail.value || ''"}
-              (for [p candidates] [:ty-option {:value (:xid p)} (:name p)])]
+              (for [[k p] @people :when (some #(= (:xid p) (:xid %)) candidates)] [:ty-option {:value (:xid p)} (display-name k)])]
              [:ty-button {:size "md" :flavor (if admin? "primary" "neutral") :appearance (if admin? "solid" "outlined")
                           :title (if admin? "Add to the room" "Only administrators may — try it")
                           "data-on:click" (str "$newMember && @post('" (url "/member/add" :user user-key :room (:xid r)) "')")}
               (icon "user-plus" :size "sm")]])
           (when-not admin?
-            [:div.t11.ty-text--.mt-2 "Only this room's administrators may change who is in it. The buttons are not hidden — try them, the engine answers."])]]))))
+            [:p.hint.mt-2 "Only this room's administrators may change who is in it. The buttons are not hidden — try them, the engine answers."])]]))))
 
 (defn activity-panel [user-key stats]
   [:div#activity.flex.flex-col.gap-2 {:data-tour "activity"}
-   [:div.flex.items-center.gap-1.t11.uppercase.tracking-wide.ty-text-- (icon "chart" :size "xs") (str "What " user-key " can count")]
+   [:div.section-title.flex.items-center.gap-1 (icon "chart" :size "xs") (str "What " (display-name user-key) " can count")]
    (if (seq stats)
-     [:table.w-full.t13
+     [:table.stats.w-full
       [:thead [:tr.ty-text--.t11
                [:th.text-left.font-normal "room"] [:th.text-right.font-normal "msgs"]
                [:th.text-right.font-normal "authors"] [:th.text-right.font-normal "last"]]]
       [:tbody
        (for [{:keys [room messages authors] :as row} stats]
          [:tr [:td.py-1 (str "#" room)] [:td.text-right messages] [:td.text-right authors]
-          [:td.text-right.t11.ty-text-- (hhmm (or (:last-post row) (:last_post row)))]])
+          [:td.t11.faint (clock (or (:last-post row) (:last_post row)))]])
        [:tr.border-t.ty-border-
         [:td.py-1.flex.items-center.gap-1 (icon "sigma" :size "xs")]
         [:td.text-right.font-semibold (reduce + 0 (map :messages stats))] [:td] [:td]]]]
      [:div.t13.ty-text-- "Nothing readable to count."])
-   [:div.t11.ty-text--.leading-snug
+   [:p.hint
     "One SQL template for everyone (" [:code "room/activity"] " in chat.xsql). "
     "The engine injects each user's guards into it, so these are " user-key "'s numbers. Switch user and compare."]])
 
 (defn toast
   "The engine's answer to a write, as it arrived: code, category, message."
   [{:keys [kind code category message]}]
-  [:div#toast.fixed.top-16.right-6.z-50.max-w-md
+  [:div#toast.toast-stack.top
    (when message
-     [:div.ty-floating.rounded-xl.shadow-xl.p-3.flex.gap-2.items-start
-      {:class (if (= kind :error) "border ty-border-danger" "border ty-border-success")}
+     [:div.toast {:class (if (= kind :error) "err" "ok")}
       (icon (if (= kind :error) "alert" "shield") :size "sm" :cls (if (= kind :error) "ty-text-danger" "ty-text-success"))
-      [:div.flex.flex-col.gap-1.flex-1
-       (when code
-         [:div.flex.items-center.gap-2
-          [:ty-tag {:size "xs" :flavor "danger"} code]
-          (when category [:ty-tag {:size "xs" :flavor "neutral"} category])])
-       [:div.t13.ty-text message]
+      [:div.flex-1
+       [:div message]
+       (when code [:div.toast-code code (when category (str " · " category))])
        (when (= "iam" category)
-         [:div.t11.ty-text-- "Refused by the engine: a guard in the model, not a check in this app."])]
-      [:button.ty-text-.hover:ty-text {"data-on:click" "@get('/clear-toast')"} (icon "x" :size "xs")]])])
+         [:div.hint.mt-1 "Refused by the engine: a guard in the model, not a check in this app."])]
+      [:button.toast-close {"data-on:click" "@get('/clear-toast')"} (icon "x" :size "xs")]])])
 
 ;; Notifications are appended into #notifications and remove themselves:
 ;; separate from #toast, which carries the engine's answer to a write.
 (defn notification [user-key {:keys [content author chat-room]}]
-  [:div.notify.ty-floating.rounded-xl.shadow-xl.px-4.py-3.flex.gap-3.items-start
-   {:id (str "n-" (System/nanoTime)) "data-init" "setTimeout(() => el.remove(), 7000)"}
-   (avatar (:name author) "w-7 h-7 text-xs")
-   [:a.flex.flex-col.gap-0.5.ty-text {:href (url "/" :user user-key :room (:xid chat-room))
-                                      "data-on:click" (go "room" (:xid chat-room))}
-    [:span.t11.ty-text--.flex.items-center.gap-1 (icon "bell" :size "xs") (:name author) " in #" (:name chat-room)]
-    [:span.t13 content]]])
+  (let [k (person-key (:xid author) (:name author))]
+    [:div.toast.notify
+     {:id (str "n-" (System/nanoTime)) "data-init" "setTimeout(() => el.remove(), 7000)"}
+     (avatar k "w-7 h-7 text-xs")
+     [:a.flex.flex-col.gap-0.5.flex-1 {:href (url "/" :user user-key :room (:xid chat-room))
+                                       "data-on:click" (go "room" (:xid chat-room))}
+      [:span.hint.flex.items-center.gap-1 (icon "bell" :size "xs") (display-name k) " in #" (:name chat-room)]
+      [:span.ty-text content]]
+     [:button.toast-close {"data-on:click" "el.parentElement.remove()"} (icon "x" :size "xs")]]))
 
 (defn wakes-badge [n]
-  [:span#wakes.flex.items-center.gap-1.t11.ty-text--.px-2
-   {:data-tour "wakes" :title "Times this tab's message subscription woke and re-read its rows"}
+  [:span#wakes.pill {:data-tour "wakes" :title "Times this tab's message subscription woke and re-read its rows"}
    [:span.live-dot] (str "woke " n "×")])
 
-;; segmented user toggle (avatar pills)
+;; the cast: one link per person, the acting one current
 (defn user-switcher [active room]
-  [:div#cast.flex.items-center.gap-1.p-1.rounded-xl.ty-content {:data-tour "cast"}
+  [:nav#cast.flex.items-center.gap-0.5 {:data-tour "cast"}
    (for [[k _] @people]
-     [:a.flex.items-center.gap-2.pl-1.pr-3.py-1.rounded-lg.transition
-      {:class (if (= k active)
-                "ty-bg-primary ty-text-primary++ shadow-sm"
-                "ty-text- hover:ty-text")
+     [:a.nav-link.flex.items-center.gap-2
+      {:aria-current (when (= k active) "page")
        :href (url "/" :user k :room (or room "all"))
        "data-on:click" (go "user" k)}
-      (avatar k "w-6 h-6 text-xs")
-      [:span.text-sm.font-medium k]])])
+      (avatar k "w-6 h-6 text-[10px]")
+      [:span (display-name k)]])])
 
 (defn can-read? [r uid] (#{:admin :member} (access uid r)))
 
@@ -493,10 +579,9 @@
         "all")))
 
 (defn tour-link [user-key active rooms]
-  [:a#tour-link.text-xs.ty-text-.hover:ty-text.ml-1
-   {:href (url "/" :user user-key :room (tour-room user-key rooms) :tour 1)
-    :data-tour "topbar-tour"}
-   "Take the tour"])
+  [:ty-button#tour-link {:size "sm" :flavor "success" :data-tour "topbar-tour"
+                         :onclick (str "location.href=" (pr-str (url "/" :user user-key :room (tour-room user-key rooms) :tour 1)))}
+   (icon "compass" :size "sm") "Take the tour"])
 
 (defn tour-peers
   "The two windows the tour opens for the room in view: someone in it (opened
@@ -519,10 +604,10 @@
 (defn whoami-chip [user-key]
   (let [{:keys [name roles superuser]} (try (syn/whoami :acting-as (user-xid user-key))
                                             (catch Exception _ nil))]
-    [:div#whoami.flex.items-center.gap-1.t11.ty-text--.px-2 {:data-tour "whoami"
-                                                      :title "whoami over acting_as: who the engine thinks this request is"}
+    [:span#whoami.pill {:data-tour "whoami"
+                        :title "whoami over acting_as: who the engine thinks this request is"}
      (icon "shield" :size "xs")
-     [:span "engine sees " [:b.ty-text name] (when (seq roles) (str " · " (str/join ", " roles)))
+     [:span "engine sees " [:b name] (when (seq roles) (str " · " (str/join ", " roles)))
       (when superuser " · superuser")]]))
 
 ;; examples/shared/ (tools-rail.js, scenario.js, tour.js) resolved relative to THIS
@@ -598,105 +683,159 @@ window.CHAT_TOUR_ACTIONS = { 'open-peer': function () { chatOpen('peer', 40) },
   (str "@get('/stream', {filterSignals: {include: /^(user|room)$/}, openWhenHidden: true, "
        "retryMaxCount: 1000000, retryMaxWait: 10000})"))
 
+(def chat-css
+  "What is this app's own; the look is examples/shared/theme.css. Raw, so
+  hiccup does not escape the child combinators."
+  "
+.t13 { font-size: 13px; } .t11 { font-size: 11px; }
+.nav-link { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 6px; font-size: 0.88rem; }
+.nav-link .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.room-link { padding: 8px 10px; }
+.room-sub { padding-left: 26px; font-size: 0.74rem; color: var(--ty-text-faint); }
+.room-sub ty-icon { opacity: .8; }
+.icon-btn { background: none; border: 0; padding: 4px; cursor: pointer; color: var(--ty-text-faint); border-radius: 6px; display: inline-flex; }
+.icon-btn:hover { color: var(--ty-text); background: var(--ty-surface-floating); }
+.icon-btn.danger:hover { color: var(--ty-color-danger); }
+#panel:empty { display: none; }
+#live { transition: opacity .15s; }
+#live.loading { opacity: .55; pointer-events: none; }
+ty-icon:not(:defined) { display: inline-flex; width: 1em; height: 1em; }
+ty-icon:not(:defined) svg { width: 100%; height: 100%; }
+
+/* messages */
+.day-sep { display: flex; align-items: center; gap: 12px; margin: 10px 0 2px; font: 500 0.7rem/1 var(--font-mono);
+  letter-spacing: .08em; text-transform: uppercase; color: var(--ty-text-faint); }
+.day-sep::before, .day-sep::after { content: ''; flex: 1; height: 1px; background: var(--ty-border-soft); }
+.msg-group { display: flex; align-items: flex-start; gap: 10px; max-width: 78%; }
+.msg-group.mine { flex-direction: row-reverse; align-self: flex-end; }
+.msg-col { display: flex; flex-direction: column; gap: 3px; min-width: 0; align-items: flex-start; }
+.msg-group.mine .msg-col { align-items: flex-end; }
+.msg-meta { display: flex; align-items: baseline; gap: 8px; font-size: 0.76rem; padding: 0 4px; }
+.msg-author { font-weight: 600; color: var(--ty-text); }
+.msg-room { font: 500 0.7rem var(--font-mono); color: var(--ty-color-primary); }
+.msg-time { font: 0.7rem var(--font-mono); color: var(--ty-text-faint); }
+.msg { position: relative; display: flex; flex-direction: column; max-width: 100%; }
+.msg-group.mine .msg { align-items: flex-end; }
+.bubble { padding: 7px 12px; border-radius: 14px; font-size: 0.9rem; line-height: 1.45; overflow-wrap: anywhere; white-space: pre-wrap;
+  background: var(--ty-surface-elevated); border: 1px solid var(--ty-border-soft); border-top-left-radius: 5px; }
+.msg-group.mine .bubble { background: var(--ty-bg-primary-soft); border-color: transparent; border-top-left-radius: 14px; border-top-right-radius: 5px; }
+.msg + .msg .bubble { border-top-left-radius: 14px; }
+.msg-group.mine .msg + .msg .bubble { border-top-right-radius: 14px; }
+.msg-actions { position: absolute; top: -12px; right: 6px; display: flex; gap: 2px; padding: 2px; border-radius: 8px;
+  background: var(--ty-surface-floating); border: 1px solid var(--ty-border); opacity: 0; transition: opacity .12s; }
+.msg-group.mine .msg-actions { right: auto; left: 6px; }
+.msg:hover .msg-actions, .msg:focus-within .msg-actions { opacity: 1; }
+.msg-edit { width: min(520px, 70vw); }
+
+/* conversation head */
+.conv-head { display: flex; align-items: center; gap: 8px; padding: 12px 24px; border-bottom: 1px solid var(--ty-border-soft); min-height: 49px; }
+.conv-name { font-weight: 600; }
+.conv-desc { flex: 1; min-width: 0; color: var(--ty-text-faint); font-size: 0.84rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conv-head .chat-info-btn { margin-left: auto; }
+
+/* composer */
+.composer-wrap { padding: 10px 24px 16px; }
+.composer { display: flex; align-items: flex-end; gap: 8px; padding: 6px; border-radius: 14px;
+  background: var(--ty-surface-content); border: 1px solid var(--ty-border); }
+.composer:focus-within { border-color: var(--ty-color-primary); }
+.composer-off { align-items: center; padding: 12px 14px; color: var(--ty-text-faint); font-size: 0.86rem; gap: 10px; }
+.composer-hint { display: flex; align-items: center; gap: 6px; padding: 0 6px; font-size: 0.74rem; color: var(--ty-text-faint); }
+.composer-hint b { color: var(--ty-text-soft); font-weight: 600; }
+
+/* panels */
+.chat-open-form { padding: 10px; border-radius: 10px; background: var(--ty-surface-content); border: 1px solid var(--ty-border); }
+table.stats { border-collapse: collapse; font-size: 0.84rem; }
+table.stats th { font: 500 0.68rem var(--font-mono); color: var(--ty-text-faint); text-align: right; padding: 4px 0; }
+table.stats th:first-child, table.stats td:first-child { text-align: left; }
+table.stats td { padding: 5px 0; border-top: 1px solid var(--ty-border-soft); text-align: right; }
+.history-pop { position: fixed; bottom: 84px; right: 24px; z-index: 50; width: 320px; padding: 16px; border-radius: 12px;
+  background: var(--ty-surface-floating); border: 1px solid var(--ty-border); box-shadow: 0 20px 50px -14px rgba(0,0,0,.6); }
+.history-row { border-left: 2px solid var(--ty-color-primary); padding-left: 10px; font-size: 0.86rem; }
+.notify { border-left-color: var(--ty-color-primary); }
+.chat-info-btn, .chat-info-close { display: none; }
+
+/* A laptop: the room panel becomes a sheet behind the members button. */
+@media (max-width: 1180px) {
+  .chat-info-btn { display: grid; place-items: center; }
+  .chat-panel { display: none !important; }
+  .chat-panel.open { display: flex !important; position: fixed; top: 0; right: 0; bottom: 0; z-index: 9998; width: min(360px, 100vw) !important;
+    background: var(--ty-surface-content); box-shadow: -12px 0 40px rgba(0,0,0,.5); }
+  .chat-info-close { display: flex; align-self: flex-end; }
+}
+/* A phone: an app screen, no page scroll. The cast scrolls sideways under
+   the header, the rooms are one sideways strip, the conversation takes the
+   rest with the composer at the bottom. !important: Tailwind's CDN styles
+   load after this sheet. */
+@media (max-width: 760px) {
+  body { height: 100dvh !important; }
+  .topbar { flex-wrap: wrap; gap: 8px 12px !important; padding: 8px 12px !important; }
+  #whoami, .brand-sub { display: none !important; }
+  .cast-wrap { order: 10; flex: 0 0 100% !important; overflow-x: auto; scrollbar-width: none; }
+  #cast { width: max-content; }
+  .conv-head { padding: 8px 12px; }
+  #live { flex-direction: column; }
+  .chat-rooms { width: auto !important; flex-direction: row !important; flex-wrap: wrap; align-items: center; border-right: 0 !important;
+    border-bottom: 1px solid var(--ty-border); padding: 6px 8px; }
+  .chat-rooms-head { padding: 0 !important; }
+  .chat-rooms-label { display: none; }
+  .chat-open-form { position: absolute; left: 8px; right: 8px; z-index: 30; margin-top: 40px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+  .chat-rooms-list { flex: 1; min-width: 0; overflow-x: auto !important; overflow-y: hidden !important; padding: 0 4px !important; scrollbar-width: none; }
+  #rooms { flex-direction: row !important; width: max-content; }
+  #rooms .room-link { flex-direction: row !important; white-space: nowrap; }
+  .room-sub, #rooms .section-count { display: none !important; }
+  .chat-main { flex: 1 !important; min-height: 0; }
+  #messages { padding: 12px !important; }
+  .msg-group { max-width: 92%; }
+  .composer-wrap { padding: 8px 10px 10px; }
+  .chat-panel.open { top: auto; left: 0; width: auto !important; max-height: 78dvh; border-radius: 16px 16px 0 0; }
+  footer { padding: 6px 10px !important; }
+  .footer-credit { display: none; }
+}
+")
+
+(def tyrell "1.0.0-rc.22")
+
 (defn page [user-key active peer?]
   (reset! people (cast-directory))
   (let [{:keys [rooms activity]} (room/overview {} :acting-as (user-xid user-key))
         room-xids (if (= "all" active) (map :xid rooms) [active])
-        rows (messages-of user-key (filter (xids rooms) room-xids))]
+        rows (messages-of user-key (filter (xids rooms) room-xids))
+        cdn (str "https://cdn.jsdelivr.net/npm/tyrell-components@" tyrell)]
     (str "<!doctype html>"
          (h/html
-          [:html {:class "dark"}
+          [:html {:lang "en" :class "dark" :data-theme "dark"}
            [:head
             [:meta {:charset "utf-8"}]
             [:meta {:name "viewport" :content "width=device-width, initial-scale=1"}]
-            [:title (str "Synthigy Chat · " user-key)]
+            [:title (str "chat · " (display-name user-key))]
             ;; A window the tour opened as someone else starts with a copy of
             ;; the opener's sessionStorage: drop it, or the tour (and the
             ;; opener's open tool) would resume in here too.
             (when peer? [:script "try{sessionStorage.clear()}catch(e){}"])
-            [:script {:src "https://cdn.tailwindcss.com"}]                                 ; layout/spacing
-            [:link {:rel "stylesheet" :href "https://cdn.jsdelivr.net/npm/tyrell-components@1.0.0-TC31/css/tyrell.css"}]  ; components
-            ;; the token layer — without it every --ty-* is undefined and the page renders unthemed
-            [:link {:rel "stylesheet" :href "https://cdn.jsdelivr.net/npm/tyrell-components@1.0.0-TC31/css/tyrell-brand.css"}]
-            [:script {:type "module" :src "https://cdn.jsdelivr.net/npm/tyrell-components@1.0.0-TC31/dist/tyrell.js"}]
+            ;; the examples' shared look: examples/shared/README.md
+            [:link {:rel "stylesheet" :href (str cdn "/css/tyrell.css")}]
+            [:link {:rel "stylesheet" :href (str cdn "/css/tyrell-theme.css")}]
+            [:script {:type "module" :src (str cdn "/dist/tyrell.js")}]
             [:script {:type "module" :src "https://cdn.jsdelivr.net/gh/starfederation/datastar@v1.0.2/bundles/datastar.js"}]
-            [:style "#panel:empty{display:none}
-                     ty-input,ty-select,ty-textarea{--ty-input-border:var(--ty-border)}
-                     /* sugar-safe aliases for Tailwind arbitraries (can't live in a hiccup tag) */
-                     .t13{font-size:13px}.t11{font-size:11px}.bw{max-width:78%}
-                     #live{transition:opacity .15s}#live.loading{opacity:.55;pointer-events:none}
-                     /* server-rendered icons hold their size before ty-icon upgrades */
-                     ty-icon:not(:defined){display:inline-flex;width:1em;height:1em}
-                     ty-icon:not(:defined)[size=xs]{width:.75em;height:.75em}
-                     ty-icon:not(:defined)[size=sm]{width:.875em;height:.875em}
-                     ty-icon:not(:defined) svg{width:100%;height:100%}
-                     #notifications{position:fixed;right:20px;bottom:20px;z-index:60;display:flex;flex-direction:column;gap:10px;width:340px;max-width:calc(100vw - 40px)}
-                     .notify{border-left:3px solid var(--ty-color-primary,#6aa0ff);animation:notify-in .25s ease-out}
-                     @keyframes notify-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-                     .live-dot{width:7px;height:7px;border-radius:50%;background:#3ccf7a;box-shadow:0 0 0 3px rgba(60,207,122,.2)}
-                     .chat-info-btn,.chat-info-close{display:none}
-                     /* a phone: an app screen, no page scroll. The cast scrolls sideways
-                        under the header, the rooms are one sideways strip, the
-                        conversation takes the rest with the composer at the bottom, and
-                        the room panel is a sheet behind the members button. The tools
-                        dock is the bottom bar. !important: Tailwind's CDN styles load
-                        after this sheet. No child combinators: hiccup escapes > here. */
-                     @media (max-width:760px){
-                       body{height:100dvh!important}
-                       .chat-top{flex-wrap:wrap;gap:6px 10px!important;padding:6px 12px!important}
-                       .chat-sub,#whoami{display:none!important}
-                       .chat-cast{order:10;flex-basis:100%;margin-left:0!important;overflow-x:auto;scrollbar-width:none}
-                       #cast{width:max-content}
-                       #live{flex-direction:column}
-                       .chat-rooms{width:auto!important;flex-direction:row!important;flex-wrap:wrap;align-items:center;border-right:0!important;border-bottom:1px solid var(--ty-border);padding:6px 8px}
-                       .chat-rooms-head{padding:0!important;order:1}
-                       .chat-rooms-label{display:none}
-                       .chat-rooms-head .pl-3{padding-left:0!important}
-                       .chat-open-form{position:absolute;left:8px;right:8px;z-index:30;margin-top:40px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
-                       .chat-rooms-list{order:2;flex:1;min-width:0;overflow-x:auto!important;overflow-y:hidden!important;padding:0 4px!important;scrollbar-width:none}
-                       #rooms{flex-direction:row!important;width:max-content}
-                       #rooms a{flex-direction:row!important;align-items:center;gap:8px;white-space:nowrap;padding:6px 10px!important}
-                       .room-stats,.room-access{display:none!important}
-                       .chat-info-btn{display:grid;place-items:center;order:3;width:34px;height:34px;border-radius:8px}
-                       .chat-tray{display:none}
-                       .chat-main{flex:1!important;min-height:0}
-                       #messages{padding:12px!important}
-                       .bw{max-width:88%}
-                       #compose{padding:8px 10px 10px!important}
-                       .chat-panel{display:none!important}
-                       .chat-panel.open{display:flex!important;position:fixed;left:0;right:0;bottom:0;z-index:9998;width:auto!important;max-height:78dvh;
-                                        border:0!important;border-top:1px solid var(--ty-border)!important;border-radius:16px 16px 0 0;
-                                        background:var(--ty-surface-elevated,var(--ty-surface-canvas,#111));box-shadow:0 -12px 40px rgba(0,0,0,.5)}
-                       .chat-info-close{display:flex;align-self:flex-end}
-                       #notifications{left:12px;right:12px;bottom:64px;width:auto}
-                       #toast{left:12px;right:12px!important;max-width:none!important}
-                       .syn-tools-dock{position:static!important;flex-direction:row!important;flex-wrap:nowrap;overflow-x:auto;gap:6px!important;padding:6px 10px;border-top:1px solid var(--ty-border);scrollbar-width:none}
-                       body .syn-tools-btn{padding:6px 10px 6px 8px;box-shadow:none;white-space:nowrap}
-                       body .syn-tools-tour{padding:0 9px 0 7px;box-shadow:none}
-                       .syn-tools-hint{display:none!important}}"]]
-           [:body.ty-canvas.ty-text.t13.h-screen.flex.flex-col.overflow-hidden
+            [:script {:src "https://cdn.tailwindcss.com"}]
+            [:script "tailwind.config = { corePlugins: { preflight: false } }"]
+            [:link {:rel "stylesheet" :href "/theme.css"}]
+            [:style (hu/raw-string chat-css)]]
+           [:body.ty-canvas.h-screen.flex.flex-col.overflow-hidden
             {"data-signals" (json/write-str {:user user-key :room active :loading false :info false
                                              :editId "" :editText "" :newMember "" :opening false
                                              :roomName "" :roomDescription ""})}
-            ;; ── header: brand · user toggle · whoami · theme · tour ──
-            [:header.chat-top.ty-elevated.border-b.ty-border-.px-5.py-2.flex.items-center.gap-4.shrink-0
+            ;; ── topbar: examples · brand · the cast · whoami · wakes · tour ──
+            [:header.topbar.flex.items-center.px-6.py-3.gap-5.shrink-0
              (when examples-url
-               [:a.flex.items-center.gap-1.text-xs.ty-text-.hover:ty-text
-                {:href examples-url :data-tour "examples"}
-                (icon "back" :size "xs") "Examples"])
-             [:div.flex.items-center.gap-2
-              [:div.w-7.h-7.rounded-lg.ty-bg-primary.ty-text-primary++.grid.place-items-center
-               (icon "chat" :size "sm")]
-              [:div.flex.flex-col.leading-tight
-               [:span.font-semibold.ty-text++.text-sm "Synthigy Chat"]
-               [:span.chat-sub.t11.ty-text-- "RLS · live · notifications · SQL"]]]
-             [:div.chat-cast.ml-auto (user-switcher user-key active)]
+               [:a.back-link.flex.items-center.gap-1 {:href examples-url :data-tour "examples"}
+                (icon "back" :size "xs") "examples"])
+             [:a.brand.flex.items-center.gap-2.shrink-0.font-semibold
+              {:href (url "/" :user user-key :room "all") :style {:font-size "1.02rem" :letter-spacing "-0.01em"}}
+              (icon "chat" :size "md") [:span "chat"]]
+             [:div.cast-wrap.flex-1.min-w-0 (user-switcher user-key active)]
              (whoami-chip user-key)
              (wakes-badge 0)
-             [:button.ty-text-.hover:ty-text.ml-1
-              {:title "Toggle theme"
-               "data-on:click" "document.documentElement.classList.toggle('dark')"}
-              (icon "sun" :cls "hidden dark:block") (icon "moon" :cls "block dark:hidden")]
              (if peer? [:span#tour-link] (tour-link user-key active rooms))]
             ;; ── three columns: rooms · conversation · room + activity ──
             ;; data-init opens the live DB-backed stream; navigation reopens it.
@@ -711,82 +850,66 @@ window.CHAT_TOUR_ACTIONS = { 'open-peer': function () { chatOpen('peer', 40) },
               "data-class:loading" "$loading"}
              ;; the tour's open-room step anchors on the whole sidebar: on the
              ;; small header row its popover sat over the form that + unfolds
-             [:aside.chat-rooms.w-64.shrink-0.border-r.ty-border-.flex.flex-col.min-h-0 {:data-tour "open-room"}
-              [:div.chat-rooms-head.px-3.pt-3.pb-2.flex.flex-col.gap-2
-               [:div.flex.items-center.justify-between.pl-3
-                [:span.chat-rooms-label.t11.uppercase.tracking-wide.ty-text-- "Rooms"]
-                [:ty-button {:size "xs" :appearance "ghost" :flavor "neutral" :title "Open a room"
-                             "data-on:click" "$opening = !$opening"}
-                 (icon "plus" :size "xs")]]
-               [:div.chat-open-form.flex.flex-col.gap-2.p-2.rounded-lg.ty-content {"data-show" "$opening" :style {:display "none"}}
-                [:ty-input {"data-bind" "roomName" :size "sm" :placeholder "Name (unique)"}]
+             [:aside.chat-rooms.w-72.shrink-0.divider-r.flex.flex-col.min-h-0 {:data-tour "open-room"}
+              [:div.chat-rooms-head.px-4.pt-4.pb-2.flex.flex-col.gap-2
+               [:div.flex.items-center.justify-between.pl-2
+                [:span.chat-rooms-label.section-title "Rooms"]
+                [:button.icon-btn {:title "Open a room" "data-on:click" "$opening = !$opening"}
+                 (icon "plus" :size "sm")]]
+               [:div.chat-open-form.flex.flex-col.gap-2 {"data-show" "$opening" :style {:display "none"}}
+                [:ty-input {"data-bind" "roomName" :size "sm" :placeholder "Name (unique)" :maxlength "60"}]
                 [:ty-input {"data-bind" "roomDescription" :size "sm" :placeholder "Description"}]
                 [:div.flex.justify-end.gap-2
-                 [:ty-button {:size "md" :appearance "ghost" :flavor "neutral" "data-on:click" "$opening = false"} "Cancel"]
-                 [:ty-button {:size "md" :flavor "primary"
+                 [:ty-button {:size "sm" :appearance "ghost" :flavor "neutral" "data-on:click" "$opening = false"} "Cancel"]
+                 [:ty-button {:size "sm" :flavor "primary" "data-attr:disabled" "!$roomName.trim()"
                               "data-on:click" "$roomName.trim() && @post('/room/open?user=' + encodeURIComponent($user))"}
                   "Open"]]]]
               [:div.chat-rooms-list.flex-1.overflow-y-auto.px-3.pb-3 (rooms-sidebar user-key active rooms activity)]
-              ;; a phone has no third column: the room panel opens as a sheet
-              [:button.chat-info-btn.ty-text-.hover:ty-text {:title "Members and counts" "data-on:click" "$info = !$info"}
-               (icon "users" :size "sm")]
-              ;; the shared tools dock is fixed bottom-left: this tray is its seat
-              [:div.chat-tray.shrink-0.border-t.ty-border-.px-4.pt-3 {:style {:height "220px"}}
-               [:span.t11.uppercase.tracking-wide.ty-text-- "Synthigy tools"]]]
-             [:main.chat-main.flex-1.flex.flex-col.min-h-0
+]
+             [:main.chat-main.flex-1.flex.flex-col.min-h-0.min-w-0
+              (conv-head user-key active rooms)
               ;; relative flex box → ty-scroll-container fills it absolutely, so its
               ;; height is DEFINITE (= the box), which is what .scroll-wrapper's
               ;; height:100% needs. Resizes with the flex box; no JS.
               [:div.relative.flex-1.min-h-0
                [:ty-scroll-container.absolute.inset-0 {:custom-scrollbar "true" :data-tour "messages"}
                 (messages-pane user-key active rooms rows)]]
-              ;; the edit composer takes the compose slot while a message is being edited
-              (let [save "@post('/edit?user=' + encodeURIComponent($user))"]
-                [:div.px-4.pt-3.pb-4.shrink-0 {"data-show" "$editId != ''" :style {:display "none"}}
-                 [:ty-textarea {"data-bind" "editText" :size "sm" :rows "1" :resize "none"
-                                :min-height "40px" :max-height "160px"
-                                "data-on:keydown" (str "evt.target===el && (evt.key==='Escape' ? ($editId='') : "
-                                                       "evt.key==='Enter' && !evt.shiftKey && !evt.isComposing "
-                                                       "&& (evt.preventDefault(), " save "))")}
-                  [:span.flex.items-center.gap-1.t11.ty-text-- {:slot "header"}
-                   (icon "pencil" :size "xs") "Editing your message · Esc cancels"]
-                  [:span {:slot "footer"}]
-                  [:span.flex.gap-2 {:slot "footer"}
-                   [:ty-button {:size "md" :appearance "ghost" :flavor "neutral" "data-on:click" "$editId=''"} "Cancel"]
-                   [:ty-button {:size "md" :flavor "primary" "data-on:click" save} "Save"]]]])
-              [:div {"data-show" "$editId == ''"} (compose user-key active rooms)]]
-             [:aside.chat-panel.w-80.shrink-0.border-l.ty-border-.overflow-y-auto.p-4.flex.flex-col.gap-6
+              (compose user-key active rooms)]
+             [:aside.chat-panel.w-80.shrink-0.divider-l.overflow-y-auto.p-5.flex.flex-col.gap-7
               {"data-class:open" "$info"}
-              [:button.chat-info-close.items-center.gap-1.t11.uppercase.tracking-wide.ty-text--
-               {"data-on:click" "$info = false"} (icon "x" :size "xs") "Close"]
+              [:button.chat-info-close.icon-btn.items-center.gap-1 {"data-on:click" "$info = false"} (icon "x" :size "xs") "Close"]
               (room-panel user-key active rooms)
               (activity-panel user-key activity)]]
+            [:footer.px-6.py-3.shrink-0.flex.flex-wrap.items-center.gap-3.justify-between {:style {:font-size "0.8em"}}
+             [:div#footer-tools.flex.flex-wrap.items-center.gap-2]
+             [:span.footer-credit "one client, " [:code "acting_as"] " per person · RLS · live · notifications · SQL · components by tyrell, reactivity by datastar"]]
             ;; history popover (patched in by /history) and the write toast
             [:div#panel {:data-tour "history"}]
             (toast nil)
-            [:div#notifications]
+            [:div#notifications.toast-stack.bottom]
             [:div#tour-peers]
             [:script (hu/raw-string tools-and-tour-js)]
             [:script {:src "/tools-rail.js"}]
+            [:script {:src "/chrome.js"}]
             [:script {:src "/scenario.js"}]
             [:script (hu/raw-string "window.SynthigyScenario && SynthigyScenario.register({actions: window.CHAT_TOUR_ACTIONS});")]]]))))
 
 (defn history-panel [_user-key xid]
-  [:div#panel.fixed.bottom-24.right-6.z-50.w-80.ty-floating.rounded-xl.shadow-xl.p-4
+  [:div#panel.history-pop
    {:data-tour "history"}
    [:div.flex.items-center.gap-1.mb-3
     (icon "clock" :size "sm" :cls "ty-text-primary")
-    [:span.font-semibold.ty-text+.text-sm "Edit history"]
-    [:button.ml-auto.ty-text-.hover:ty-text {"data-on:click" "@get('/clear-panel')"}
+    [:span.section-title "Edit history"]
+    [:button.toast-close.ml-auto {"data-on:click" "@get('/clear-panel')"}
      (icon "x" :size "xs")]]
    (let [vs (content-history xid)]
      (if (seq vs)
        [:div.flex.flex-col.gap-2
         (for [{:keys [ts value]} vs]
-          [:div.border-l-2.ty-border-primary.pl-2
-           [:div.t11.ty-text-- (time-str ts)]
-           [:div.ty-text.t13 value]])]
-       [:p.t13.ty-text-- "No history yet (audit drain may lag a moment)."]))])
+          [:div.history-row
+           [:div.mono.faint.t11 (time-str ts)]
+           [:div value]])]
+       [:p.hint "No history yet (audit drain may lag a moment)."]))])
 
 ;; ── Datastar SSE ───────────────────────────────────────────────────────────
 
@@ -820,15 +943,28 @@ window.CHAT_TOUR_ACTIONS = { 'open-peer': function () { chatOpen('peer', 40) },
 (defn sse-response [& events]
   {:status 200 :headers sse-headers :body (apply str events)})
 
-(defn engine-answer
-  "Run a write; the toast carries the engine's answer, refusal included."
+(defn write!
+  "Run a write: {:ok? bool :toast hiccup}, the toast carrying the engine's
+  answer, refusal included."
   [f ok-message]
   (try
     (f)
-    (toast {:kind :ok :message ok-message})
+    {:ok? true :toast (toast {:kind :ok :message ok-message})}
     (catch clojure.lang.ExceptionInfo e
       (let [{:keys [code category]} (ex-data e)]
-        (toast {:kind :error :code code :category (some-> category name) :message (ex-message e)})))))
+        {:ok? false
+         :toast (toast {:kind :error :code code :category (some-> category name) :message (ex-message e)})}))))
+
+(defn engine-answer [f ok-message] (:toast (write! f ok-message)))
+
+(defn answer-and-reset
+  "The write's toast, and the form's signals reset only when it went through:
+  a refused write keeps what the person typed."
+  [f ok-message reset]
+  (let [{:keys [ok? toast]} (write! f ok-message)]
+    (if ok?
+      (sse-response (patch-elements toast) (patch-signals reset))
+      (sse-response (patch-elements toast)))))
 
 ;; ── Live stream: one per open tab ─────────────────────────────────────────
 
@@ -910,6 +1046,7 @@ window.CHAT_TOUR_ACTIONS = { 'open-peer': function () { chatOpen('peer', 40) },
                                               (http/send! ch (str (patch-elements (rooms-sidebar user-key active rooms @stats-w
                                                                                                  (unread-counts uid rooms rows))
                                                                                   (messages-pane user-key active rooms rows)
+                                                                                  (conv-head user-key active rooms)
                                                                                   (compose user-key active rooms)
                                                                                   (room-panel user-key active rooms)
                                                                                   (activity-panel user-key @stats-w)
@@ -1017,6 +1154,10 @@ window.CHAT_TOUR_ACTIONS = { 'open-peer': function () { chatOpen('peer', 40) },
                                       :headers {"Content-Type" "text/html; charset=utf-8"}
                                       :body (slurp (shared-asset "synthigy-callback.html"))}
     [:get "/tools-rail.js"]  (serve-js "tools-rail.js")
+    [:get "/chrome.js"]      (serve-js "chrome.js")
+    [:get "/theme.css"]      {:status 200
+                              :headers {"Content-Type" "text/css; charset=utf-8" "Cache-Control" "no-store"}
+                              :body (slurp (shared-asset "theme.css"))}
     [:get "/scenario.js"]    (serve-js "scenario.js")
     [:get "/tour.js"]        (serve-js "tour.js")
     [:get "/tour.json"]      {:status 200
@@ -1041,20 +1182,19 @@ window.CHAT_TOUR_ACTIONS = { 'open-peer': function () { chatOpen('peer', 40) },
     ;; through its own watch-queries; the response carries only the
     ;; engine's answer (toast) and resets the inputs.
     [:post "/send"]       (let [s (signals req)]
-                            (sse-response (patch-elements (engine-answer #(send-message! user active (:content s)) nil))
-                                          (patch-signals {:content ""})))
+                            (answer-and-reset #(send-message! user active (:content s)) nil {:content ""}))
     [:post "/edit"]       (let [s (signals req)]
-                            (sse-response (patch-elements (engine-answer #(edit-message! user (:editId s) (:editText s)) "Edited."))
-                                          (patch-signals {:editId "" :editText ""})))
+                            (answer-and-reset #(edit-message! user (:editId s) (:editText s)) "Edited."
+                                              {:editId "" :editText ""}))
     [:post "/delete"]     (sse-response (patch-elements (engine-answer #(delete-message! user (get q "msg")) "Deleted — recoverable from /history.")))
     [:post "/member/add"] (let [s (signals req)]
-                            (sse-response (patch-elements (engine-answer #(add-member! user (get q "room") (:newMember s)) "Member added."))
-                                          (patch-signals {:newMember ""})))
+                            (answer-and-reset #(add-member! user (get q "room") (:newMember s)) "Member added."
+                                              {:newMember ""}))
     [:post "/member/remove"] (sse-response (patch-elements (engine-answer #(remove-member! user (get q "room") (get q "member")) "Member removed.")))
     [:post "/room/open"]  (let [s (signals req)]
-                            (sse-response (patch-elements (engine-answer #(open-room! user (:roomName s) (:roomDescription s))
-                                                                         (str "Room " (:roomName s) " opened — you administer it.")))
-                                          (patch-signals {:roomName "" :roomDescription "" :opening false})))
+                            (answer-and-reset #(open-room! user (:roomName s) (:roomDescription s))
+                                              (str "Room " (str/trim (str (:roomName s))) " opened — you administer it.")
+                                              {:roomName "" :roomDescription "" :opening false}))
     ;; `case` matches exact values only, so the prefix routes land here.
     (cond
       (and (= :get request-method) (str/starts-with? uri "/vendor/tooling/"))
