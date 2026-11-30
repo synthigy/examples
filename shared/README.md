@@ -14,15 +14,15 @@ for all of them: no build step, no bundler, no dependency.
 
 ## theme.css and chrome.js
 
-Every demo pins the same versions: **Tyrell `1.0.0-TC55`** and **Datastar
+Every demo pins the same versions: **Tyrell `1.0.0-rc.22`** and **Datastar
 `v1.0.2`**. The page anatomy is movies', which the theme was lifted from:
 
 ```html
 <html lang="en" class="dark" data-theme="dark">
 <head>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tyrell-components@1.0.0-TC55/css/tyrell.css">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tyrell-components@1.0.0-TC55/css/tyrell-theme.css">
-  <script type="module" src="https://cdn.jsdelivr.net/npm/tyrell-components@1.0.0-TC55/dist/tyrell.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tyrell-components@1.0.0-rc.22/css/tyrell.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tyrell-components@1.0.0-rc.22/css/tyrell-theme.css">
+  <script type="module" src="https://cdn.jsdelivr.net/npm/tyrell-components@1.0.0-rc.22/dist/tyrell.js"></script>
   <script type="module" src="https://cdn.jsdelivr.net/gh/starfederation/datastar@v1.0.2/bundles/datastar.js"></script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>tailwind.config = { corePlugins: { preflight: false } }</script>

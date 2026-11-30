@@ -108,26 +108,29 @@
   }
 
   var STYLE = [
+    // Colours are variables, so a page can dress the dock in its own theme
+    // (shared/theme.css does, for the footer); the fallbacks are the dark
+    // floating dock.
     ".syn-tools-dock{position:fixed;bottom:16px;z-index:9997;display:flex;",
-    "flex-direction:column;gap:8px;font-family:system-ui,sans-serif}",
+    "flex-direction:column;gap:8px;font-family:var(--syn-dock-font,system-ui,sans-serif)}",
     ".syn-tools-dock[data-side=left]{left:16px;align-items:flex-start}",
     ".syn-tools-dock[data-side=right]{right:16px;align-items:flex-end}",
     ".syn-tools-btn{display:flex;align-items:center;gap:9px;padding:9px 15px 9px 12px;",
-    "border-radius:999px;border:1px solid rgba(255,255,255,.12);cursor:pointer;",
-    "background:#14151b;color:#e7e9ee;font-size:13px;font-weight:600;",
-    "letter-spacing:.01em;box-shadow:0 4px 14px rgba(0,0,0,.35);",
+    "border-radius:999px;border:1px solid var(--syn-dock-border,rgba(255,255,255,.12));cursor:pointer;",
+    "background:var(--syn-dock-bg,#14151b);color:var(--syn-dock-fg,#e7e9ee);font-size:13px;font-weight:600;font-family:inherit;",
+    "letter-spacing:.01em;box-shadow:var(--syn-dock-shadow,0 4px 14px rgba(0,0,0,.35));",
     "transition:transform .16s,background .16s,border-color .16s,box-shadow .16s}",
-    ".syn-tools-btn:hover{background:#1b1d26;transform:translateY(-1px);",
+    ".syn-tools-btn:hover{background:var(--syn-dock-bg-hover,#1b1d26);transform:translateY(-1px);",
     "border-color:color-mix(in srgb,var(--a) 55%,transparent);",
     "box-shadow:0 6px 18px rgba(0,0,0,.4),0 0 0 3px color-mix(in srgb,var(--a) 16%,transparent)}",
     ".syn-tools-btn:active{transform:translateY(0)}",
     ".syn-tools-chip{display:flex;align-items:stretch}",
     ".syn-tools-chip--tour .syn-tools-btn{border-top-right-radius:0;border-bottom-right-radius:0;padding-right:12px}",
     ".syn-tools-tour{display:flex;align-items:center;gap:5px;padding:0 13px 0 10px;cursor:pointer;",
-    "border-radius:0 999px 999px 0;border:1px solid rgba(255,255,255,.12);border-left:1px solid rgba(255,255,255,.06);",
-    "background:#14151b;color:#8b8f99;font:600 11px system-ui,sans-serif;letter-spacing:.04em;",
-    "box-shadow:0 4px 14px rgba(0,0,0,.35);transition:color .16s,background .16s,border-color .16s}",
-    ".syn-tools-tour:hover{color:var(--a);background:#1b1d26;border-color:color-mix(in srgb,var(--a) 55%,transparent)}",
+    "border-radius:0 999px 999px 0;border:1px solid var(--syn-dock-border,rgba(255,255,255,.12));border-left-color:var(--syn-dock-divider,rgba(255,255,255,.06));",
+    "background:var(--syn-dock-bg,#14151b);color:var(--syn-dock-muted,#8b8f99);font-weight:600;font-size:11px;font-family:inherit;letter-spacing:.04em;",
+    "box-shadow:var(--syn-dock-shadow,0 4px 14px rgba(0,0,0,.35));transition:color .16s,background .16s,border-color .16s}",
+    ".syn-tools-tour:hover{color:var(--a);background:var(--syn-dock-bg-hover,#1b1d26);border-color:color-mix(in srgb,var(--a) 55%,transparent)}",
     ".syn-tools-tour[aria-busy=true]{cursor:progress;color:var(--a)}",
     ".syn-tools-btn[aria-busy=true]{cursor:progress}",
     ".syn-tools-btn[aria-busy=true] .g{animation:syn-tools-spin .9s linear infinite}",
@@ -212,8 +215,27 @@
     return el;
   }
 
+  // The tools keep their theme in localStorage (light unless toggled). They
+  // open over the page, so they open in the page's theme: dark demos get a
+  // dark modeler, a light brand a light one. `theme: "light"|"dark"` in
+  // SYNTHIGY_TOOLS overrides.
+  var THEME_KEY = "synthigy-modeling-theme";
+  function pageTheme() {
+    if (cfg.theme === "light" || cfg.theme === "dark") return cfg.theme;
+    var h = document.documentElement;
+    var t = h.getAttribute("data-theme");
+    if (t === "light" || t === "dark") return t;
+    return h.classList.contains("dark") ? "dark" : "light";
+  }
+  function matchTheme(el) {
+    var t = pageTheme();
+    try { window.localStorage.setItem(THEME_KEY, t); } catch (e) { /* private mode */ }
+    if (el) { if (t === "dark") el.setAttribute("data-theme", "dark"); else el.removeAttribute("data-theme"); }
+  }
+
   function openTool(tool) {
     ensureStyle();
+    matchTheme(null);
     rememberOpen(tool.key);
     if (dockEl) dockEl.classList.remove("syn-tools-dock--invite");
     var btn = dockEl && dockEl.querySelector('[data-tour="rail:' + tool.key + '"]');
@@ -221,6 +243,7 @@
     Promise.all([loadBundle(), loadXsql()]).then(function (r) {
       if (btn) btn.removeAttribute("aria-busy");
       var el = element(r[1]);
+      if (!el.hasAttribute("open")) matchTheme(el);
       // showTool switches an open element, or sets the tool a closed one
       // opens on.
       el.showTool(tool.tool);

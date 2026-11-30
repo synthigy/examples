@@ -89,6 +89,20 @@ footer { border-top: 1px solid var(--ty-border); color: var(--ty-text-faint); }
   flex-wrap: wrap; max-width: 100%;
 }
 #footer-tools .syn-tools-hint { display: none; }
+/* Docked, the chips wear the theme and sit flat in the footer, a size down */
+#footer-tools {
+  --syn-dock-bg: var(--ty-surface-content); --syn-dock-bg-hover: var(--ty-surface-elevated);
+  --syn-dock-fg: var(--ty-text); --syn-dock-muted: var(--ty-text-faint);
+  --syn-dock-border: var(--ty-border); --syn-dock-divider: var(--ty-border-soft);
+  --syn-dock-shadow: none; --syn-dock-font: var(--font-body);
+}
+#footer-tools .syn-tools-btn { padding: 5px 12px 5px 7px; font-size: 12.5px; gap: 7px; }
+#footer-tools .syn-tools-btn .g { width: 18px; height: 18px; font-size: 11px; }
+#footer-tools .syn-tools-tour { padding: 0 10px 0 8px; font-size: 10.5px; }
+@media (max-width: 760px) {
+  #footer-tools .syn-tools-dock { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  #footer-tools .syn-tools-btn, #footer-tools .syn-tools-tour { white-space: nowrap; }
+}
 
 /* ── surfaces ───────────────────────────────────────────────────────── */
 .surface { background: var(--ty-surface-content); border: 1px solid var(--ty-border); }
