@@ -1,0 +1,39 @@
+#!/bin/sh
+# Deploys the example Apps baked into /opt/examples into this tenant. Runs as the engine's user.
+set -e
+[ -d /opt/examples/apps ] || exit 0
+for i in $(seq 300); do curl -sf -o /dev/null "http://127.0.0.1:${SYNTHIGY_SERVER_PORT}/health" && break; sleep 1; done
+
+# a client of its own: the pack's deployments belong to the image, not to a person's password
+mkdir -p /data/home/examples
+secret=$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')
+synthigy iam add-client examples --id examples-deployer --type confidential --api Synthigy \
+  --grant client_credentials --role SUPERUSER --trusted --secret "$secret" --local >/dev/null 2>&1 || true
+
+# the image is read-only and the CLI wants a project, so the pack lives on the volume
+P=/data/home/examples/pack
+if [ ! -f "$P/apps/.staged" ]; then
+  rm -rf "$P" && mkdir -p "$P/.synthigy"
+  cp -r /opt/examples/apps /opt/examples/img "$P/"
+  touch "$P/apps/.staged"
+fi
+printf 'SYNTHIGY_ENDPOINT=http://127.0.0.1:%s\nSYNTHIGY_CLIENT_ID=examples-deployer\nSYNTHIGY_CLIENT_SECRET=%s\n' \
+  "${SYNTHIGY_SERVER_PORT}" "$secret" > "$P/.synthigy/.env"
+chmod 600 "$P/.synthigy/.env"
+
+# /tmp is a 64 MB tmpfs in an App: pack unpacks the archive there
+export TMPDIR=/data/tmp
+cd "$P"
+# deploy every boot: the same version and image only re-activates the App, and a failed one gets another try
+for m in apps/*.app.json; do
+  name=$(basename "$m" .app.json)
+  echo "examples: deploying $name"
+       # the App's own client has to exist on this engine before the deploy can put it in the App
+       cid=$(sed -n 's/.*"clientId": *"\([^"]*\)".*/\1/p' "$m")
+       # an example deploys its own model and seeds its own rows at cold start, so it holds ROOT here:
+       # the tenant owns this engine and everything an example fabricates is inside it
+       [ -n "$cid" ] && synthigy --env "$P/.synthigy/.env" iam add-client "$name" --id "$cid" \
+         --type confidential --api Synthigy --role SUPERUSER --trusted >/dev/null 2>&1
+       SYNTHIGY_NO_UPDATE_CHECK=1 synthigy --env "$P/.synthigy/.env" app deploy "$name" --version 1.0.0 \
+         || echo "examples: $name did not deploy" >&2
+done

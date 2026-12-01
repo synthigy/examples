@@ -46,6 +46,30 @@ apps/                   one <domain>.app.json per port: deploy any demo as a Syn
                         app dir, i.e. the filesystem root in the image)
 ```
 
+## A tenant image with the examples
+
+[`tenant/`](tenant/) builds an image of a Synthigy engine that runs Apps of its
+own, with examples baked in. It deploys them at every boot. Needs podman and the
+`synthigy` CLI; the engine jar and portal binary are the released ones.
+
+```bash
+tenant/build.sh                          # movies-js, chat, project-management
+EXAMPLES=movies-js,music-py tenant/build.sh
+TENANT_ADMIN_PASSWORD=<password> tenant/seed.sh   # same, with the models deployed and the Apps already running
+```
+The version is the one of the `synthigy` on your PATH (`synthigy version`); pin another
+with `SYNTHIGY_VERSION=vX.Y.Z`, which `synthigy pull` must find as a published release.
+An unreleased build: `PORTAL_BIN` is a portal binary you built (`go build ./cmd` in
+`tooling/portal`) and `ENGINE_JAR` the sqlite jar (`clojure -T:build uber` in `core/`);
+then nothing is pulled, and `SYNTHIGY_VERSION` only names the image tag.
+
+Deploy the image as a relaxed App of a Synthigy engine, with the variables
+`TENANT_ADMIN_USER` and `TENANT_ADMIN_PASSWORD` (the tenant's first superuser).
+movies-js deploys its own model; chat and project-management need theirs once the
+tenant is up: `SYNTHIGY_ENDPOINT=<tenant url> SYNTHIGY_CLIENT_SECRET=<examples-deployer
+secret> tenant/models.sh`, then restart the tenant. The secret is in
+`/data/home/examples/pack/.synthigy/.env` inside it. `models.sh` needs `bb` and `go`.
+
 ## Scripts
 
 | Script | What it does |
