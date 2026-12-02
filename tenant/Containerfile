@@ -1,0 +1,34 @@
+# A Synthigy engine that runs Apps of its own: deployed as a relaxed App of another engine.
+FROM docker.io/library/eclipse-temurin:21-jre-noble AS jre
+
+FROM quay.io/podman/stable
+LABEL io.containers.capabilities="CHOWN,DAC_OVERRIDE,FOWNER,FSETID,KILL,NET_BIND_SERVICE,SETFCAP,SETGID,SETPCAP,SETUID,SYS_CHROOT,NET_ADMIN"
+RUN dnf -y install iproute util-linux curl && dnf clean all \
+ && rm -rf /etc/containers/containers.rootless.conf.d \
+ && sed -i '/^podman:/d' /etc/subuid /etc/subgid \
+ && useradd -u 1001 -K SUB_UID_COUNT=0 -K SUB_GID_COUNT=0 -s /usr/sbin/nologin synthigy-apps \
+ && useradd -u 10001 -K SUB_UID_COUNT=0 -K SUB_GID_COUNT=0 -d /opt/synthigy -m -G synthigy-apps synthigy \
+ && echo synthigy-apps:65536:65536 >> /etc/subuid && echo synthigy-apps:65536:65536 >> /etc/subgid \
+ && mkdir -p /home/synthigy-apps/.local/share && ln -s /data/podman /home/synthigy-apps/.local/share/containers \
+ && chown -R synthigy-apps:synthigy-apps /home/synthigy-apps
+COPY --from=jre /opt/java/openjdk /opt/java/openjdk
+COPY containers.conf /etc/containers/containers.conf
+COPY synthigy /usr/local/bin/synthigy
+COPY engine.jar /opt/synthigy/engine.jar
+COPY start.sh /start.sh
+COPY start-examples.sh /usr/local/bin/synthigy-examples
+COPY pack /opt/examples
+COPY seed.tar /seed.tar
+ENV SYNTHIGY_JAVA=/opt/java/openjdk/bin/java \
+    SYNTHIGY_JAR=/opt/synthigy/engine.jar \
+    HOME=/data/cache \
+    SYNTHIGY_HOME=/data/home \
+    SYNTHIGY_BUNDLE=sqlite \
+    SYNTHIGY_SERVER_HOST=0.0.0.0 \
+    SYNTHIGY_SERVER_PORT=8080 \
+    SYNTHIGY_PROXY_MODE=http \
+    SYNTHIGY_APPS_NESTED=1 \
+    SYNTHIGY_APPS_SOCKET=/tmp/apps/podman.sock \
+    SYNTHIGY_NO_UPDATE_CHECK=1 \
+    JAVA_TOOL_OPTIONS=-Djava.io.tmpdir=/data/tmp
+ENTRYPOINT ["/usr/libexec/podman/catatonit", "--", "/bin/sh", "/start.sh"]

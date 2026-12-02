@@ -39,6 +39,9 @@ project-management/go/project-management-bff
 **/target/
 **/out/
 
+# Packed App images: `synthigy app pack` writes dist/<name>-<version>.tar
+dist/
+
 # Staged into a port's build context by scripts/stage-app-assets.sh when
 # `synthigy app pack` builds the image — the copies never get committed
 # (the sources stay in shared/ and <domain>/). See apps/*.app.json.
