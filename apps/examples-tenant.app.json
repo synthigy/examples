@@ -3,7 +3,7 @@
   "clientId": "frank",
   "kind": "service",
   "rootDir": "tenant",
-  "buildCommand": "TAG=examples-tenant ./build.sh && mkdir -p out && podman save -o out/examples-tenant.tar examples-tenant",
+  "buildCommand": "TAG=examples-tenant ./build.sh && mkdir -p out && rm -f out/examples-tenant.tar && podman save -o out/examples-tenant.tar examples-tenant",
   "image": "out/examples-tenant.tar",
   "healthCheckPath": "/health",
   "resources": { "memoryMB": 2048, "cpuMillicores": 2000 },
