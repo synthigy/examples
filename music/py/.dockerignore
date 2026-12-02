@@ -2,3 +2,6 @@ __pycache__
 out
 .synthigy
 *.log
+.sessions.json
+.sessions.json.tmp
+.venv

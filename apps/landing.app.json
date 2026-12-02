@@ -1,0 +1,11 @@
+{
+  "app": "landing",
+  "clientId": "landing-app",
+  "kind": "service",
+  "rootDir": ".",
+  "buildCommand": "mkdir -p landing/out && docker build --platform linux/amd64 -f landing/Dockerfile -t examples-landing . && rm -f landing/out/landing.tar && docker save -o landing/out/landing.tar examples-landing",
+  "image": "landing/out/landing.tar",
+  "healthCheckPath": "/",
+  "resources": { "memoryMB": 64, "cpuMillicores": 100 },
+  "description": "The examples landing page; as an App it links to the examples beside it (movies-js.<host>, chat.<host>, ...)"
+}

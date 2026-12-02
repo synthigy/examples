@@ -2,7 +2,7 @@
 # Builds the tenant image with the examples already deployed: runs a tenant, deploys each example's model, snapshots /data into seed.tar, rebuilds the image on it.
 set -e
 cd "$(dirname "$0")"
-EXAMPLES=${EXAMPLES:-movies-js,chat,project-management}
+EXAMPLES=${EXAMPLES:-movies-js,chat,project-management,music-py,landing}
 export EXAMPLES
 BASE=${BASE_TAG:-synthigy-tenant:base} PORT=${SEED_PORT:-18082} NAME=tenant-seed VOL=tenant-seed-data
 MAP="--uidmap 0:1:196608 --gidmap 0:1:196608"

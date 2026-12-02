@@ -9,7 +9,7 @@ cp "${ENGINE_JAR:-$HOME/.synthigy/modules/synthigy-sqlite-$V.jar}" engine.jar
 # the examples' version: a new one is what makes running tenants redeploy them (start-examples.sh)
 EV=${EXAMPLES_VERSION:-$(git -C .. describe --tags --always --dirty)}
 rm -rf pack && mkdir -p pack/apps pack/img && echo "$EV" > pack/VERSION
-for a in $(printf '%s' "${EXAMPLES:-movies-js,chat,project-management}" | tr ',' ' '); do
+for a in $(printf '%s' "${EXAMPLES:-movies-js,chat,project-management,music-py,landing}" | tr ',' ' '); do
   (cd .. && SYNTHIGY_NO_UPDATE_CHECK=1 synthigy app pack "$a" --version "$EV" >/dev/null)
   cp "../dist/$a-$EV.tar" "pack/img/$a.tar"
   sed -e 's#"rootDir": *"[^"]*"#"rootDir": "img"#' -e "s#\"image\": *\"[^\"]*\"#\"image\": \"$a.tar\"#" \
