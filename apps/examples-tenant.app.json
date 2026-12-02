@@ -1,0 +1,12 @@
+{
+  "app": "examples-tenant",
+  "clientId": "frank",
+  "kind": "service",
+  "rootDir": "tenant",
+  "buildCommand": "TAG=examples-tenant ./build.sh && mkdir -p out && podman save -o out/examples-tenant.tar examples-tenant",
+  "image": "out/examples-tenant.tar",
+  "healthCheckPath": "/health",
+  "resources": { "memoryMB": 2048, "cpuMillicores": 2000 },
+  "volumeMB": 10240,
+  "description": "A whole Synthigy with the examples as its own Apps: one client per demo slot (frank, julia, ...). Runs relaxed."
+}

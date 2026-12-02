@@ -11,11 +11,13 @@ synthigy iam add-client examples --id examples-deployer --type confidential --ap
   --grant client_credentials --role SUPERUSER --trusted --secret "$secret" --local >/dev/null 2>&1 || true
 
 # the image is read-only and the CLI wants a project, so the pack lives on the volume
+# staged again when the image carries another version of the examples, so an upgraded image upgrades them
 P=/data/home/examples/pack
-if [ ! -f "$P/apps/.staged" ]; then
+V=$(cat /opt/examples/VERSION 2>/dev/null || echo 1.0.0)
+if [ "$(cat "$P/apps/.staged" 2>/dev/null)" != "$V" ]; then
   rm -rf "$P" && mkdir -p "$P/.synthigy"
   cp -r /opt/examples/apps /opt/examples/img "$P/"
-  touch "$P/apps/.staged"
+  echo "$V" > "$P/apps/.staged"
 fi
 printf 'SYNTHIGY_ENDPOINT=http://127.0.0.1:%s\nSYNTHIGY_CLIENT_ID=examples-deployer\nSYNTHIGY_CLIENT_SECRET=%s\n' \
   "${SYNTHIGY_SERVER_PORT}" "$secret" > "$P/.synthigy/.env"
@@ -34,6 +36,6 @@ for m in apps/*.app.json; do
        # the tenant owns this engine and everything an example fabricates is inside it
        [ -n "$cid" ] && synthigy --env "$P/.synthigy/.env" iam add-client "$name" --id "$cid" \
          --type confidential --api Synthigy --role SUPERUSER --trusted >/dev/null 2>&1
-       SYNTHIGY_NO_UPDATE_CHECK=1 synthigy --env "$P/.synthigy/.env" app deploy "$name" --version 1.0.0 \
+       SYNTHIGY_NO_UPDATE_CHECK=1 synthigy --env "$P/.synthigy/.env" app deploy "$name" --version "$V" \
          || echo "examples: $name did not deploy" >&2
 done
