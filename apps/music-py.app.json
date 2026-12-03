@@ -8,7 +8,7 @@
     ]
   },
   "rootDir": "music/py",
-  "buildCommand": "sh ../../scripts/stage-app-assets.sh . && mkdir -p out && docker build --platform linux/amd64 -t music-py . && docker save -o out/music-py.tar music-py && rm -rf .appstage",
+  "buildCommand": "sh ../../scripts/stage-app-assets.sh . .appstage --datasets && mkdir -p out && docker build --platform linux/amd64 -t music-py . && docker save -o out/music-py.tar music-py && rm -rf .appstage",
   "image": "out/music-py.tar",
   "resources": {
     "memoryMB": 256,

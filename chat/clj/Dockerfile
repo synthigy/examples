@@ -22,5 +22,9 @@ RUN rm bb.edn
 COPY .appstage/shared /shared
 COPY .appstage/tour.json /tour.json
 COPY .appstage/xsql /xsql
+# setup.clj reads ../../datasets/chat from its working directory /tmp/run
+COPY .appstage/datasets /datasets
 EXPOSE 8080
-CMD ["sh", "-c", "mkdir -p /tmp/run && cd /tmp/run && bb -cp \"/app:/app/gen:$(find /opt/m2/repository -name '*.jar' | paste -sd:)\" /app/main.clj"]
+# Cold start: a bare engine gets the model and the cast first (setup.clj --if-missing),
+# so the App never needs an operator.
+CMD ["sh", "-c", "mkdir -p /tmp/run && cd /tmp/run && CP=\"/app:/app/gen:$(find /opt/m2/repository -name '*.jar' | paste -sd:)\" && bb -cp \"$CP\" /app/setup.clj --if-missing && exec bb -cp \"$CP\" /app/main.clj"]

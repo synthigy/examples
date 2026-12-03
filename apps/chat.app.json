@@ -3,7 +3,7 @@
   "clientId": "chat-app",
   "kind": "service",
   "rootDir": "chat/clj",
-  "buildCommand": "sh ../../scripts/stage-app-assets.sh . && mkdir -p out && docker build --platform linux/amd64 -t chat . && docker save -o out/chat.tar chat && rm -rf .appstage",
+  "buildCommand": "sh ../../scripts/stage-app-assets.sh . .appstage --datasets && mkdir -p out && docker build --platform linux/amd64 -t chat . && docker save -o out/chat.tar chat && rm -rf .appstage",
   "image": "out/chat.tar",
   "resources": {
     "memoryMB": 256,

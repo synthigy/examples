@@ -1,6 +1,7 @@
 ;; Deploy the chat model and seed its cast, using nothing but the SDK.
 ;;
 ;;   synthigy exec -- bb setup   (the client needs Dataset Developer + IAM Admin)
+;;   bb setup.clj --if-missing   the App image's cold start: only when there are no rooms yet
 ;;
 ;; The export's bytes go over the wire untouched — the server decodes them.
 ;; Re-runnable: a user or room that already carries one of these names is
@@ -32,7 +33,20 @@
   (into {} (for [r (syn/search entity {:name {:_in (vec names)}} {:xid nil :name nil})]
              [(:name r) (:xid r)])))
 
-(defn -main [& _]
+(declare setup!)
+
+(defn missing?
+  "True while the engine has no chat rooms: the model is not deployed, or nothing is seeded."
+  []
+  (try (empty? (syn/search "Chat Room" nil {:xid nil}))
+       (catch Exception _ true)))
+
+(defn -main [& args]
+  (if (and (some #{"--if-missing"} args) (not (missing?)))
+    (do (println "chat: model and rooms already there") (syn/disconnect!))
+    (setup!)))
+
+(defn setup! []
   (let [{:keys [users rooms messages]} (json/read-str (slurp seed) {:key-fn keyword})
         ack       (syn/deploy (slurp export))
         _         (println (format "deployed %s (dataset %s)" (:version ack) (:dataset ack)))
@@ -98,4 +112,4 @@
     (println "wrote" (str state))
     (syn/disconnect!)))
 
-(when (= *file* (System/getProperty "babashka.file")) (-main))
+(when (= *file* (System/getProperty "babashka.file")) (apply -main *command-line-args*))
