@@ -66,6 +66,8 @@ READY_AFTER = int(env("READY_AFTER_SECONDS", "90"))
 # probe each example over HTTPS before calling a slot ready (0: trust READY_AFTER alone)
 PROBE = env("PROBE", "1") != "0"
 TICK = int(env("TICK_SECONDS", "20"))
+# a wipe whose slot has not started again after this long is asked for again
+RESET_RETRY = int(env("RESET_RETRY_SECONDS", "180"))
 
 V_LEASE, V_RESET = "SANDBOX_LEASE", "SANDBOX_RESET_AT"
 V_USER, V_PASS = "TENANT_ADMIN_USER", "TENANT_ADMIN_PASSWORD"
@@ -165,6 +167,14 @@ async def read_pool() -> list[Slot]:
     return [Slot(cl, r.get("data") if r.get("ok") else None) for cl, r in zip(clients, results)]
 
 
+async def op(name: str, slot: "Slot") -> dict:
+    """An app op (app-hard-reset, app-restart, app-state) on one slot; raises when refused."""
+    res = (await c().exec_([{"op": name, "oauth_client": slot.xid}]) or [{}])[0]
+    if not res.get("ok"):
+        raise synthigy.SynthigyError(f"{name} on {slot.name}: {res.get('error')}", "APP_OP")
+    return res.get("data") or {}
+
+
 # ── writing a slot's variables ─────────────────────────────────────────
 
 
@@ -194,7 +204,7 @@ async def wipe(slot: Slot, why: str) -> None:
     await set_var(slot, V_PASS, password())
     await drop_var(slot, V_LEASE)
     await set_var(slot, V_RESET, iso(now()), "sdk")
-    await c().exec_([{"op": "app-hard-reset", "oauth_client": slot.xid}])
+    await op("app-hard-reset", slot)
 
 
 def probe(url: str) -> bool:
@@ -221,6 +231,13 @@ async def is_ready(slot: Slot) -> bool:
     return all(oks)
 
 
+def not_restarted(slot: Slot) -> bool:
+    reset_at = parse(slot.var(V_RESET))
+    started = slot.started_at
+    return bool(reset_at and (now() - reset_at).total_seconds() > RESET_RETRY
+                and (not started or started < reset_at))
+
+
 lock = asyncio.Lock()
 
 
@@ -232,9 +249,13 @@ async def tick() -> None:
                 await wipe(slot, "lease ended")
             elif phase == "unadopted":
                 await wipe(slot, "first seen")
-            elif phase == "resetting" and await is_ready(slot):
-                await drop_var(slot, V_RESET)
-                log.info("%s is ready", slot.name)
+            elif phase == "resetting":
+                if await is_ready(slot):
+                    await drop_var(slot, V_RESET)
+                    log.info("%s is ready", slot.name)
+                elif not_restarted(slot):
+                    # the reset never took (refused, or lost with the engine): ask again
+                    await wipe(slot, "reset did not start")
 
 
 async def loop() -> None:

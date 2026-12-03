@@ -37,6 +37,7 @@ def main():
     app = search("app", {"name": {"_eq": APP}}, {"xid": None})[0]["xid"]
     data({"op": "stack", "entity": "app", "data": {"xid": app, "owner_group": {"xid": gxid}}})
     print(f"provisioner's service user is in {GROUP}, the Owner Group of {APP}")
+    print("add the slots with add_slot.py: it also lets the group administer each one")
 
 
 if __name__ == "__main__":

@@ -83,6 +83,12 @@ def main(names):
                  "sensitive": False, "app": {"xid": cl["xid"]}}]})
             print(f"{name}: admin password set (Studio shows it under the client's variables)")
 
+        # the provisioner's group sees and wipes only the clients it administers
+        group = search("user_group", {"name": {"_eq": "Sandbox Operators"}}, {"xid": None})
+        if group:
+            data({"op": "stack", "entity": "user_group",
+                  "data": {"xid": group[0]["xid"], "administrated_clients": [{"xid": cl["xid"]}]}})
+
         print(f"{name}: starting {tar}")
         subprocess.run(["synthigy", "app", "deploy", tar, "--client-id", name], check=True)
 
