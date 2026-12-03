@@ -10,45 +10,66 @@ nothing about the examples, and the tenant image knows nothing about leases.
 ```
 sandbox.neyho.com (outer engine)
 ├── App examples-tenant      the examples (tenant/), one client per slot
-│     ├── julia, oskar, ...  managed slots (SLOTS)
-│     └── frank, lujan       not in SLOTS: never touched
-└── App provisioner          this directory, client "provisioner"
+│     ├── julia, oskar, ...  slots: clients the group "Sandbox Operators" administers
+│     └── frank, lujan       not administered by it: never seen, never touched
+├── App provisioner          this directory, client "provisioner"
+└── dataset Sandbox          Sandbox Slot, Sandbox Lease, Sandbox Refusal
 ```
 
-## State
+## Where the state lives
 
-All of it lives on the engine, as each slot's variables, so a restart forgets
-nothing:
-
-| Variable | |
+| | |
 |---|---|
-| `SANDBOX_LEASE` | the current lease, JSON `{id, email, started_at, expires_at}` (type `sdk`) |
-| `SANDBOX_RESET_AT` | set while a wiped slot boots again; removed once it is ready (type `sdk`) |
-| `TENANT_ADMIN_USER`, `TENANT_ADMIN_PASSWORD` | the tenant's superuser; a new password per wipe, created by the tenant's `start.sh` on its first boot after it |
+| the engine's `app-state` | is the slot running, which version, since when: read every tick, never copied |
+| **Sandbox Slot** | what the provisioner does with it: `in_pool`, `phase`, `phase_since`, `current_lease`, `last_error` |
+| **Sandbox Lease** | every lease (slot, email, IP, started, expires, ended, end reason), kept after it ends |
+| **Sandbox Refusal** | every request turned away because no slot was free |
+| the slot's variables | `TENANT_ADMIN_USER`, `TENANT_ADMIN_PASSWORD`: the tenant's superuser, read by its `start.sh` at boot |
 
-A slot is `ready` (free), `leased`, `resetting` or `down`. A wiped slot is
-ready once its engine has started after the wipe, `READY_AFTER_SECONDS` have
-passed and (with `PROBE=1`) the engine and every example answer over HTTPS.
+The password is a plain (not sensitive) variable: the provisioner reads it back
+to hand it to the visitor. It guards a throwaway slot for 15 minutes, and only
+the App's owners and admins can read it.
 
-The password is kept as a plain (not sensitive) variable: the provisioner has
-to read it back to hand it to the visitor. It guards a throwaway slot for 15
-minutes, and only the App's owners and admins can read it.
+## The pool
 
-## History
+```
+  off ──switch on──▶ warming ──ready──▶ ready ──lease──▶ leased
+   ▲                   ▲                  │                 │
+   └──── surplus ──────┼──────────────────┘                 │ expired / ended
+                       └──── wiping ◀───────────────────────┘
+```
 
-Each lease and each refused request is also written to the **Sandbox** dataset
-on this engine (`Sandbox@0.1.0.json`): `Sandbox Lease` (lease id, slot, email,
-IP, started, expires, ended, end reason) and `Sandbox Refusal` (when, email, IP,
-reason). Leasing never depends on it: without the dataset, or the rights on it,
-a write logs a warning and the lease goes on.
+| Phase | |
+|---|---|
+| `off` | switched off (`oauth_client.active = false`): no memory, only its volume |
+| `warming` | running, not yet answering everywhere |
+| `ready` | clean, a new admin password: lent at once |
+| `leased` | a visitor's, until `expires_on` |
+| `wiping` | `app-hard-reset` asked; asked again after `RESET_RETRY_SECONDS` if it did not start |
+| `error` | warming took longer than `WARM_TIMEOUT_SECONDS`; wiped again after `ERROR_RETRY_SECONDS` |
+
+The warm pool is not a list: it is the slots in `ready`. Every tick the
+provisioner keeps `WARM_POOL` slots ready or on their way (switching `off`
+ones on), never more than `MAX_RUNNING` running, and switches surplus ready
+slots off. A slot with `in_pool = false` (set it in the data) finishes its
+lease, is wiped and stays off.
+
+A slot counts as ready once its engine has run `READY_AFTER_SECONDS` and (with
+`PROBE=1`) the engine and every example answer over HTTPS.
+
+A client of the tenant App the provisioner sees for the first time gets a
+Sandbox Slot, in the pool, and is wiped once, so its password is known from
+then on.
+
+## The dataset
 
 ```sh
-synthigy exec -- python3 provisioning/deploy_dataset.py
+synthigy exec -- python3 provisioning/deploy_dataset.py   # the newest provisioning/Sandbox@*.json
 ```
 
-Then, in Studio on that engine: create the role **Sandbox Provisioner** with
-create, read and update on `Sandbox Lease` and `Sandbox Refusal`, and give it
-to the user `provisioner`.
+Then, in Studio on that engine: the role **Sandbox Provisioner** with create,
+read and update on `Sandbox Slot`, `Sandbox Lease` and `Sandbox Refusal`, held
+by the user `provisioner`.
 
 ## API
 
@@ -59,7 +80,7 @@ Every route but `/health` needs `Authorization: Bearer $PROVISIONER_TOKEN`.
 | `POST /leases` | `{"email"?: str, "ip"?: str}` | `201` lease, or `503 {"detail": {"error": "no_free_slot", "retry_after": 60}}` |
 | `GET /leases/{id}` | | `200` lease, or `404` once it ended |
 | `DELETE /leases/{id}` | | `204`; the slot is wiped now |
-| `GET /slots` | | every managed slot: `slot`, `phase`, `status`, `url`, `expires_at` |
+| `GET /slots` | | every slot: `slot`, `phase`, `in_pool`, `phase_since`, `status`, `url`, `expires_at`, `last_error` |
 | `GET /health` | | `200` |
 
 A lease:
@@ -90,15 +111,18 @@ A lease:
 | Variable | Default | |
 |---|---|---|
 | `PROVISIONER_TOKEN` | (required) | the bearer token callers send; sensitive |
-| `SLOTS` | (none) | client ids or names of the tenant App this provisioner manages |
 | `LEASE_MINUTES` | `15` | |
 | `TENANT_APP` | `examples-tenant` | |
 | `SLOT_ADMIN_USER` | `admin` | |
 | `READY_APPS` | `landing,movies-js,chat,project-management,music-py` | probed before a slot counts as ready |
-| `READY_AFTER_SECONDS` | `90` | |
+| `WARM_POOL` | `2` | slots kept ready |
+| `MAX_RUNNING` | `40` | slots running at once, leased included: the server's memory |
+| `READY_AFTER_SECONDS` | `60` | |
 | `PROBE` | `1` | `0` trusts `READY_AFTER_SECONDS` alone |
-| `TICK_SECONDS` | `20` | |
+| `TICK_SECONDS` | `15` | |
 | `RESET_RETRY_SECONDS` | `180` | a wipe whose slot has not restarted by then is asked for again |
+| `WARM_TIMEOUT_SECONDS` | `600` | |
+| `ERROR_RETRY_SECONDS` | `600` | |
 
 ## Setting it up
 
@@ -109,13 +133,15 @@ synthigy iam add-client provisioner --id provisioner --type confidential --api S
 synthigy app deploy provisioner
 synthigy exec -- python3 provisioning/setup.py      # its group: owner of the tenant App
 synthigy app var set provisioner PROVISIONER_TOKEN=<token> --sensitive
-synthigy app var set provisioner SLOTS=julia,oskar
+synthigy app var set provisioner WARM_POOL=2
 # restart it (Studio, or app-restart) so it reads them
 ```
 
-Its service user also needs the **App Developer** role itself (Studio: IAM →
-Roles → App Developer → add the user `provisioner`): `app-hard-reset` is for
-the App's owners and admins only, and the group alone does not count.
+Its service user also needs, in Studio:
+
+- the **App Developer** role itself: `app-hard-reset` is for the App's owners
+  and admins only, and the group alone does not count;
+- the **Sandbox Provisioner** role (see *The dataset*).
 
 ## Adding slots
 
@@ -125,5 +151,5 @@ synthigy exec -- python3 provisioning/add_slot.py julia mila
 
 Creates the client, sets the limits (2048 MB, 2000m, 10 GB volume) and the
 relaxed sandbox, an admin password, lets the provisioner's group administer it,
-and starts the tenant App's active image on it. Then add the name to `SLOTS`
-and restart the provisioner.
+and starts the tenant App's active image on it. The provisioner adopts it at
+its next tick.

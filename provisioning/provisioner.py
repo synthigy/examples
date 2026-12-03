@@ -1,29 +1,41 @@
 """Sandbox provisioner: lends a visitor one slot of the examples-tenant App for a
-limited time, then wipes it and puts it back in the pool.
+limited time, then wipes it, and keeps a warm pool of slots ready to lend.
 
-A slot is a client of the tenant App (frank, julia, ...): a whole Synthigy with
-the examples inside, on <slot>.<domain>. Everything the provisioner knows lives
-on the engine, as the slot's own variables, so a restart of this App forgets
-nothing:
+A slot is a client of the tenant App (julia, oskar, ...): a whole Synthigy with
+the examples inside, on <slot>.<domain>. Where its state lives:
 
-  SANDBOX_LEASE         the current lease, JSON {id, email, started_at, expires_at}
-  SANDBOX_RESET_AT      set while a wiped slot boots again, removed once it is ready
-  TENANT_ADMIN_USER     the tenant's superuser, created on its first boot after a wipe
-  TENANT_ADMIN_PASSWORD   "      a new one per wipe; handed to the visitor with the lease
+  the engine's app-state    is it running, which version, since when: read every
+                            tick, never copied
+  Sandbox Slot (dataset)    what the provisioner does with it: in_pool, phase,
+                            phase_since, current_lease, last_error
+  Sandbox Lease (dataset)   every lease, kept after it ends
+  Sandbox Refusal           every request turned away for want of a slot
+  the slot's variables      TENANT_ADMIN_USER / TENANT_ADMIN_PASSWORD: the tenant's
+                            superuser, read by its start.sh at boot
 
-A slot is "ready" (free), "leased", "resetting" or "down". A lease that runs
-out, or one ended early, is wiped with app-hard-reset (stop, empty the volume,
-start again), so the next visitor gets a fresh engine and a new password.
+Phases:
 
-Only the slots named in SLOTS are touched, and the first time the provisioner
-sees one it wipes it, to start from a known password.
+  off ──switch on──▶ warming ──ready──▶ ready ──lease──▶ leased
+   ▲                   ▲                  │                 │
+   └──── surplus ──────┼──────────────────┘                 │ expired / ended
+                       └──── wiping ◀───────────────────────┘
+
+wiping: app-hard-reset asked, waiting for the slot to start again (asked again
+after RESET_RETRY_SECONDS). warming: running, not yet answering everywhere.
+ready: clean, a new admin password, lent at once. Every tick the pool is
+balanced: WARM_POOL slots ready (switched on as needed), at most MAX_RUNNING
+running, surplus ready slots switched off.
+
+Which slots: every client of the tenant App this App's group administers
+(add_slot.py makes them so). A new one gets a Sandbox Slot, in the pool, and is
+wiped once to start from a known password.
 
 API (all but /health need `Authorization: Bearer $PROVISIONER_TOKEN`):
 
   POST   /leases        {"email"?, "ip"?} -> 201 lease | 503 no free slot
   GET    /leases/{id}                     -> 200 lease | 404 (ended)
   DELETE /leases/{id}                     -> 204, the slot is wiped now
-  GET    /slots                           -> every managed slot and its phase
+  GET    /slots                           -> every slot and its phase
   GET    /health                          -> 200
 """
 
@@ -32,7 +44,6 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import datetime as dt
-import json
 import logging
 import os
 import secrets
@@ -56,21 +67,24 @@ def env(name: str, default: str = "") -> str:
 
 
 TENANT_APP = env("TENANT_APP", "examples-tenant")
-SLOTS = [s.strip() for s in env("SLOTS").split(",") if s.strip()]
 LEASE_MINUTES = int(env("LEASE_MINUTES", "15"))
 TOKEN = env("PROVISIONER_TOKEN")
 ADMIN_USER = env("SLOT_ADMIN_USER", "admin")
+WARM_POOL = int(env("WARM_POOL", "2"))
+MAX_RUNNING = int(env("MAX_RUNNING", "40"))
 READY_APPS = [a for a in env("READY_APPS", "landing,movies-js,chat,project-management,music-py").split(",") if a]
-# a wiped slot counts as ready this long after its engine started, at the earliest
-READY_AFTER = int(env("READY_AFTER_SECONDS", "90"))
-# probe each example over HTTPS before calling a slot ready (0: trust READY_AFTER alone)
+# a slot counts as ready this long after its engine started, at the earliest
+READY_AFTER = int(env("READY_AFTER_SECONDS", "60"))
+# probe the engine and each example over HTTPS before calling a slot ready (0: trust READY_AFTER)
 PROBE = env("PROBE", "1") != "0"
-TICK = int(env("TICK_SECONDS", "20"))
-# a wipe whose slot has not started again after this long is asked for again
+TICK = int(env("TICK_SECONDS", "15"))
 RESET_RETRY = int(env("RESET_RETRY_SECONDS", "180"))
+# warming longer than this is an error; an error is wiped again after ERROR_RETRY
+WARM_TIMEOUT = int(env("WARM_TIMEOUT_SECONDS", "600"))
+ERROR_RETRY = int(env("ERROR_RETRY_SECONDS", "600"))
 
-V_LEASE, V_RESET = "SANDBOX_LEASE", "SANDBOX_RESET_AT"
 V_USER, V_PASS = "TENANT_ADMIN_USER", "TENANT_ADMIN_PASSWORD"
+RUNNING_PHASES = {"warming", "wiping", "ready", "leased"}
 
 
 def now() -> dt.datetime:
@@ -90,6 +104,10 @@ def parse(s: str | None) -> dt.datetime | None:
         return None
 
 
+def age(t: dt.datetime | None) -> float:
+    return (now() - t).total_seconds() if t else 1e9
+
+
 def password() -> str:
     a = string.ascii_letters + string.digits
     return "".join(secrets.choice(a) for _ in range(20))
@@ -99,29 +117,43 @@ def c():
     return synthigy.aclient()
 
 
+def one(v):
+    return (v[0] if v else None) if isinstance(v, list) else v
+
+
 # ── reading the pool ───────────────────────────────────────────────────
 
 
+LEASE_FIELDS = {"xid": None, "lease_id": None, "email": None, "started_on": None,
+                "expires_on": None, "ended_on": None}
+
+
 class Slot:
-    def __init__(self, row: dict, state: dict | None):
-        self.xid = row["xid"]
-        self.id = row.get("id")
-        self.name = row.get("name")
-        self.active = row.get("active")
-        self.vars = {v["name"]: v for v in row.get("variables") or []}
+    """A tenant client, its app-state and its Sandbox Slot record."""
+
+    def __init__(self, client: dict, state: dict | None, rec: dict | None):
+        self.xid = client["xid"]
+        self.name = client.get("id") or client.get("name")
+        self.active = client.get("active")
+        self.vars = {v["name"]: v for v in client.get("variables") or []}
         self.state = state or {}
+        self.rec = rec or {}
 
     def var(self, name: str) -> str | None:
         v = self.vars.get(name)
         return v.get("value") if v else None
 
     @property
+    def phase(self) -> str | None:
+        return self.rec.get("phase")
+
+    @property
+    def since(self) -> dt.datetime | None:
+        return parse(self.rec.get("phase_since"))
+
+    @property
     def lease(self) -> dict | None:
-        raw = self.var(V_LEASE)
-        try:
-            return json.loads(raw) if raw else None
-        except ValueError:
-            return None
+        return one(self.rec.get("current_lease"))
 
     @property
     def url(self) -> str | None:
@@ -136,17 +168,6 @@ class Slot:
     def started_at(self) -> dt.datetime | None:
         return parse((self.state.get("running") or {}).get("startedAt"))
 
-    def phase(self) -> str:
-        lease = self.lease
-        if lease:
-            exp = parse(lease.get("expires_at"))
-            return "leased" if exp and exp > now() else "expired"
-        if self.var(V_RESET):
-            return "resetting"
-        if not self.var(V_PASS):
-            return "unadopted"
-        return "ready" if self.status == "running" and self.active else "down"
-
     def app_url(self, app: str) -> str | None:
         if not self.url:
             return None
@@ -155,19 +176,29 @@ class Slot:
 
 
 async def read_pool() -> list[Slot]:
-    rows = await c().search(
+    apps = await c().search(
         "app", {"name": {"_eq": TENANT_APP}},
         {"oauth_clients": {"xid": None, "id": None, "name": None, "active": None,
                            "variables": {"xid": None, "name": None, "value": None}}})
-    clients = [cl for a in rows for cl in a.get("oauth_clients") or []
-               if cl.get("id") in SLOTS or cl.get("name") in SLOTS]
+    clients = [cl for a in apps for cl in a.get("oauth_clients") or []]
     if not clients:
         return []
-    results = await c().exec_([{"op": "app-state", "oauth_client": cl["xid"]} for cl in clients])
-    return [Slot(cl, r.get("data") if r.get("ok") else None) for cl, r in zip(clients, results)]
+    states = await c().exec_([{"op": "app-state", "oauth_client": cl["xid"]} for cl in clients])
+    recs = await c().search("sandbox_slot", None, {
+        "xid": None, "name": None, "in_pool": None, "phase": None, "phase_since": None,
+        "last_error": None, "current_lease": LEASE_FIELDS})
+    by_name = {r["name"]: r for r in recs}
+    slots = []
+    for cl, st in zip(clients, states):
+        name = cl.get("id") or cl.get("name")
+        slots.append(Slot(cl, st.get("data") if st.get("ok") else None, by_name.get(name)))
+    return sorted(slots, key=lambda s: s.name)
 
 
-async def op(name: str, slot: "Slot") -> dict:
+# ── writing ────────────────────────────────────────────────────────────
+
+
+async def op(name: str, slot: Slot) -> dict:
     """An app op (app-hard-reset, app-restart, app-state) on one slot; raises when refused."""
     res = (await c().exec_([{"op": name, "oauth_client": slot.xid}]) or [{}])[0]
     if not res.get("ok"):
@@ -175,58 +206,50 @@ async def op(name: str, slot: "Slot") -> dict:
     return res.get("data") or {}
 
 
-# ── writing a slot's variables ─────────────────────────────────────────
-
-
-async def set_var(slot: Slot, name: str, value: str, kind: str = "environment") -> None:
+async def set_var(slot: Slot, name: str, value: str) -> None:
     have = slot.vars.get(name)
-    rec = {"name": name, "value": value, "type": kind, "sensitive": False,
+    rec = {"name": name, "value": value, "type": "environment", "sensitive": False,
            "app": {"xid": slot.xid}}
     if have:
         rec["xid"] = have["xid"]
     await c().stack("app_variable", rec)
 
 
-async def drop_var(slot: Slot, name: str) -> None:
-    have = slot.vars.get(name)
-    if have:
-        await c().delete("app_variable", {"xid": have["xid"]})
+async def set_phase(slot: Slot, phase: str, **more) -> None:
+    rec = {"name": slot.name, "phase": phase, "phase_since": iso(now()), **more}
+    if slot.rec.get("xid"):
+        rec["xid"] = slot.rec["xid"]
+    await c().stack("sandbox_slot", rec)
+    log.info("%s: %s → %s%s", slot.name, slot.phase or "new", phase,
+             f" ({more['last_error']})" if more.get("last_error") else "")
+    slot.rec.update(rec)
 
 
-# ── history: the Sandbox dataset (Sandbox@0.1.0.json), on this engine ──
-# Optional: without the dataset, or without the rights on it, leasing goes on
-# and each write logs a warning.
-
-
-async def record(entity: str, rec: dict) -> None:
-    try:
-        await c().stack(entity, rec)
-    except Exception as e:
-        log.warning("history: %s not written: %s", entity, e)
-
-
-def lease_record(lease: dict, slot: Slot) -> dict:
-    return {"xid": lease["record"], "lease_id": lease["id"], "slot": slot.name,
-            "email": lease.get("email"), "ip": lease.get("ip"),
-            "started_on": lease["started_at"], "expires_on": lease["expires_at"]}
+async def switch(slot: Slot, on: bool) -> None:
+    await c().stack("oauth_client", {"xid": slot.xid, "active": on})
+    slot.active = on
 
 
 # ── the lifecycle ──────────────────────────────────────────────────────
 
 
-async def wipe(slot: Slot, why: str) -> None:
-    """New password, no lease, then app-hard-reset: the slot boots empty and
-    start.sh creates the superuser from the variables it now has."""
-    log.info("wiping %s (%s)", slot.name, why)
-    lease = slot.lease
-    if lease and lease.get("record"):
-        reason = {"lease ended": "expired", "ended early": "ended_early"}.get(why, "error")
-        await record("sandbox_lease", {"xid": lease["record"], "ended_on": iso(now()), "end_reason": reason})
+async def wipe(slot: Slot) -> None:
+    """A new password, then app-hard-reset: the slot boots empty and start.sh
+    creates the superuser from the variables it now has."""
     await set_var(slot, V_USER, ADMIN_USER)
     await set_var(slot, V_PASS, password())
-    await drop_var(slot, V_LEASE)
-    await set_var(slot, V_RESET, iso(now()), "sdk")
+    if not slot.active:
+        await switch(slot, True)  # a reset of a switched-off client is refused
     await op("app-hard-reset", slot)
+    await set_phase(slot, "wiping", last_error=None)
+
+
+async def end_lease(slot: Slot, reason: str) -> None:
+    lease = slot.lease
+    if lease:
+        await c().stack("sandbox_lease", {"xid": lease["xid"], "ended_on": iso(now()), "end_reason": reason})
+    log.info("%s: lease %s (%s)", slot.name, (lease or {}).get("lease_id"), reason)
+    await wipe(slot)
 
 
 def probe(url: str) -> bool:
@@ -239,25 +262,80 @@ def probe(url: str) -> bool:
         return False
 
 
-async def is_ready(slot: Slot) -> bool:
-    reset_at = parse(slot.var(V_RESET))
-    started = slot.started_at
-    if slot.status != "running" or not started or (reset_at and started < reset_at):
-        return False
-    if (now() - started).total_seconds() < READY_AFTER:
+async def answers(slot: Slot) -> bool:
+    if age(slot.started_at) < READY_AFTER:
         return False
     if not PROBE:
         return True
     urls = [slot.url.rstrip("/") + "/health"] + [slot.app_url(a) for a in READY_APPS]
-    oks = await asyncio.gather(*(asyncio.to_thread(probe, u) for u in urls))
-    return all(oks)
+    return all(await asyncio.gather(*(asyncio.to_thread(probe, u) for u in urls)))
 
 
-def not_restarted(slot: Slot) -> bool:
-    reset_at = parse(slot.var(V_RESET))
-    started = slot.started_at
-    return bool(reset_at and (now() - reset_at).total_seconds() > RESET_RETRY
-                and (not started or started < reset_at))
+async def adopt(slot: Slot) -> None:
+    """A client seen for the first time: a Sandbox Slot for it, in the pool, wiped
+    once so the provisioner knows its password from then on."""
+    rec = {"xid": synthigy.new_xid(), "name": slot.name, "in_pool": True,
+           "phase": "off", "phase_since": iso(now())}
+    await c().stack("sandbox_slot", rec)
+    slot.rec = rec
+    # the lease state of the first provisioner, kept in variables
+    for name in ("SANDBOX_LEASE", "SANDBOX_RESET_AT"):
+        if name in slot.vars:
+            await c().delete("app_variable", {"xid": slot.vars[name]["xid"]})
+    log.info("%s: adopted", slot.name)
+    if slot.active:
+        await wipe(slot)
+
+
+async def step(slot: Slot) -> None:
+    """Moves one slot along its lifecycle."""
+    phase, since, started = slot.phase, slot.since, slot.started_at
+    if phase is None:
+        await adopt(slot)
+    elif phase == "leased":
+        exp = parse((slot.lease or {}).get("expires_on"))
+        if not exp or exp <= now():
+            await end_lease(slot, "expired")
+    elif phase == "wiping":
+        if slot.status == "running" and started and since and started > since:
+            await set_phase(slot, "warming")
+        elif age(since) > RESET_RETRY:
+            log.info("%s: the reset did not start, asking again", slot.name)
+            await wipe(slot)
+    elif phase == "warming":
+        if slot.status == "running" and await answers(slot):
+            await set_phase(slot, "ready")
+        elif age(since) > WARM_TIMEOUT:
+            await set_phase(slot, "error", last_error=slot.state.get("last_error") or "did not get ready")
+    elif phase == "ready":
+        if slot.status != "running":
+            await set_phase(slot, "warming")
+    elif phase == "off":
+        if slot.active:
+            await switch(slot, False)
+    elif phase == "error":
+        if age(since) > ERROR_RETRY:
+            await wipe(slot)
+
+
+async def balance(pool: list[Slot]) -> None:
+    """WARM_POOL slots ready or on their way, at most MAX_RUNNING running."""
+    usable = [s for s in pool if s.rec.get("in_pool")]
+    running = sum(1 for s in pool if s.phase in RUNNING_PHASES)
+    coming = [s for s in usable if s.phase in {"ready", "warming", "wiping"}]
+    for s in [s for s in usable if s.phase == "off"][:max(0, WARM_POOL - len(coming))]:
+        if running >= MAX_RUNNING:
+            log.warning("pool: %d running, MAX_RUNNING reached", running)
+            break
+        await switch(s, True)
+        await set_phase(s, "warming")
+        running += 1
+    ready = sorted((s for s in pool if s.phase == "ready"), key=lambda s: s.since or now())
+    surplus = [s for s in ready if not s.rec.get("in_pool")] + \
+              [s for s in ready if s.rec.get("in_pool")][WARM_POOL:]
+    for s in surplus:
+        await switch(s, False)
+        await set_phase(s, "off")
 
 
 lock = asyncio.Lock()
@@ -265,19 +343,13 @@ lock = asyncio.Lock()
 
 async def tick() -> None:
     async with lock:
-        for slot in await read_pool():
-            phase = slot.phase()
-            if phase == "expired":
-                await wipe(slot, "lease ended")
-            elif phase == "unadopted":
-                await wipe(slot, "first seen")
-            elif phase == "resetting":
-                if await is_ready(slot):
-                    await drop_var(slot, V_RESET)
-                    log.info("%s is ready", slot.name)
-                elif not_restarted(slot):
-                    # the reset never took (refused, or lost with the engine): ask again
-                    await wipe(slot, "reset did not start")
+        pool = await read_pool()
+        for slot in pool:
+            try:
+                await step(slot)
+            except Exception as e:
+                log.warning("%s: %s", slot.name, e)
+        await balance(pool)
 
 
 async def loop() -> None:
@@ -298,7 +370,8 @@ async def lifespan(_app):
     if env("SYNTHIGY_CLIENT_ID"):
         cfg |= {"client_id": env("SYNTHIGY_CLIENT_ID"), "client_secret": env("SYNTHIGY_CLIENT_SECRET")}
     synthigy.aconnect(env("SYNTHIGY_ENDPOINT") or None, **cfg)
-    log.info("managing %s of %s, leases of %d min", ",".join(SLOTS) or "no slots", TENANT_APP, LEASE_MINUTES)
+    log.info("pool of %s: %d warm, at most %d running, leases of %d min",
+             TENANT_APP, WARM_POOL, MAX_RUNNING, LEASE_MINUTES)
     task = asyncio.create_task(loop())
     yield
     task.cancel()
@@ -318,10 +391,10 @@ def authorize(authorization: str | None) -> None:
 def lease_view(slot: Slot) -> dict:
     lease = slot.lease or {}
     return {
-        "lease_id": lease.get("id"),
+        "lease_id": lease.get("lease_id"),
         "slot": slot.name,
-        "started_at": lease.get("started_at"),
-        "expires_at": lease.get("expires_at"),
+        "started_at": lease.get("started_on"),
+        "expires_at": lease.get("expires_on"),
         "urls": {
             "landing": slot.app_url("landing"),
             "console": slot.url and slot.url.rstrip("/") + "/console",
@@ -345,36 +418,42 @@ async def health():
 @app.get("/slots")
 async def slots(authorization: str | None = Header(None)):
     authorize(authorization)
-    pool = await read_pool()
-    return [{"slot": s.name, "phase": s.phase(), "status": s.status, "url": s.url,
-             "expires_at": (s.lease or {}).get("expires_at")} for s in pool]
+    return [{"slot": s.name, "phase": s.phase, "in_pool": s.rec.get("in_pool"),
+             "phase_since": s.rec.get("phase_since"), "status": s.status, "url": s.url,
+             "expires_at": (s.lease or {}).get("expires_on"), "last_error": s.rec.get("last_error")}
+            for s in await read_pool()]
 
 
 @app.post("/leases", status_code=201)
 async def create_lease(req: LeaseRequest, authorization: str | None = Header(None)):
     authorize(authorization)
     async with lock:
-        free = sorted((s for s in await read_pool() if s.phase() == "ready"), key=lambda s: s.name)
+        pool = await read_pool()
+        free = sorted((s for s in pool if s.phase == "ready" and s.rec.get("in_pool")
+                       and s.status == "running"), key=lambda s: s.since or now())
         if not free:
-            await record("sandbox_refusal", {"requested_on": iso(now()), "email": req.email,
-                                             "ip": req.ip, "reason": "no_free_slot"})
+            await c().stack("sandbox_refusal", {"requested_on": iso(now()), "email": req.email,
+                                                "ip": req.ip, "reason": "no_free_slot"})
             raise HTTPException(503, {"error": "no_free_slot", "retry_after": 60})
         slot = free[0]
         start = now()
-        lease = {"id": secrets.token_urlsafe(12), "record": synthigy.new_xid(),
-                 "email": req.email, "ip": req.ip,
-                 "started_at": iso(start),
-                 "expires_at": iso(start + dt.timedelta(minutes=LEASE_MINUTES))}
-        await set_var(slot, V_LEASE, json.dumps(lease), "sdk")
-        slot.vars[V_LEASE] = {"name": V_LEASE, "value": json.dumps(lease)}
-        await record("sandbox_lease", lease_record(lease, slot))
-        log.info("leased %s to %s until %s", slot.name, req.email or "anonymous", lease["expires_at"])
+        lease = {"xid": synthigy.new_xid(), "lease_id": secrets.token_urlsafe(12), "slot": slot.name,
+                 "email": req.email, "ip": req.ip, "started_on": iso(start),
+                 "expires_on": iso(start + dt.timedelta(minutes=LEASE_MINUTES))}
+        # one transaction: the slot leased and the lease written, or neither
+        await c().stack("sandbox_slot", {"xid": slot.rec["xid"], "phase": "leased",
+                                         "phase_since": iso(start), "current_lease": lease,
+                                         "leases": [{"xid": lease["xid"]}]})
+        slot.rec.update(phase="leased", current_lease=lease)
+        log.info("%s: leased to %s until %s", slot.name, req.email or "anonymous", lease["expires_on"])
+        # the next one starts warming now, not at the next tick
+        await balance(pool)
         return lease_view(slot)
 
 
 async def find(lease_id: str) -> Slot:
     for s in await read_pool():
-        if (s.lease or {}).get("id") == lease_id and s.phase() == "leased":
+        if s.phase == "leased" and (s.lease or {}).get("lease_id") == lease_id:
             return s
     raise HTTPException(404, "no such lease, or it has ended")
 
@@ -386,8 +465,8 @@ async def get_lease(lease_id: str, authorization: str | None = Header(None)):
 
 
 @app.delete("/leases/{lease_id}", status_code=204)
-async def end_lease(lease_id: str, authorization: str | None = Header(None)):
+async def delete_lease(lease_id: str, authorization: str | None = Header(None)):
     authorize(authorization)
     async with lock:
-        await wipe(await find(lease_id), "ended early")
+        await end_lease(await find(lease_id), "ended_early")
     return Response(status_code=204)
