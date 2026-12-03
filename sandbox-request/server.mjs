@@ -161,7 +161,7 @@ async function start(req, res) {
   if (!(await humanCheck(ip, f["cf-turnstile-response"]))) return send(res, 400, startPage({ email, problem: "The check that you are a person did not pass. Please try again." }))
   if (busyUntil > now) return send(res, 503, busyPage(Math.ceil((busyUntil - now) / 1000), email))
 
-  const r = await provisioner("POST", "/leases", email ? { email } : {})
+  const r = await provisioner("POST", "/leases", { ip, ...(email ? { email } : {}) })
   if (r.status === 201 && r.json?.lease_id) {
     const until = Date.parse(r.json.expires_at)
     liveByIp.set(ip, { leaseId: r.json.lease_id, until })
