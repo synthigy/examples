@@ -67,6 +67,9 @@ def env(name: str, default: str = "") -> str:
 
 
 TENANT_APP = env("TENANT_APP", "examples-tenant")
+# the slots are exactly the clients this group administers (add_slot.py adds them), never
+# what the provisioner happens to be able to see: with wide rights it sees every client
+SLOT_GROUP = env("SLOT_GROUP", "Sandbox Operators")
 LEASE_MINUTES = int(env("LEASE_MINUTES", "15"))
 TOKEN = env("PROVISIONER_TOKEN")
 ADMIN_USER = env("SLOT_ADMIN_USER", "admin")
@@ -133,7 +136,7 @@ class Slot:
 
     def __init__(self, client: dict, state: dict | None, rec: dict | None):
         self.xid = client["xid"]
-        self.name = client.get("id") or client.get("name")
+        self.name = client.get("name") or client.get("id")
         self.active = client.get("active")
         self.vars = {v["name"]: v for v in client.get("variables") or []}
         self.state = state or {}
@@ -180,7 +183,10 @@ async def read_pool() -> list[Slot]:
         "app", {"name": {"_eq": TENANT_APP}},
         {"oauth_clients": {"xid": None, "id": None, "name": None, "active": None,
                            "variables": {"xid": None, "name": None, "value": None}}})
-    clients = [cl for a in apps for cl in a.get("oauth_clients") or []]
+    groups = await c().search("user_group", {"name": {"_eq": SLOT_GROUP}},
+                              {"administrated_clients": {"xid": None}})
+    mine = {cl["xid"] for g in groups for cl in g.get("administrated_clients") or []}
+    clients = [cl for a in apps for cl in a.get("oauth_clients") or [] if cl["xid"] in mine]
     if not clients:
         return []
     states = await c().exec_([{"op": "app-state", "oauth_client": cl["xid"]} for cl in clients])
@@ -190,7 +196,7 @@ async def read_pool() -> list[Slot]:
     by_name = {r["name"]: r for r in recs}
     slots = []
     for cl, st in zip(clients, states):
-        name = cl.get("id") or cl.get("name")
+        name = cl.get("name") or cl.get("id")
         slots.append(Slot(cl, st.get("data") if st.get("ok") else None, by_name.get(name)))
     return sorted(slots, key=lambda s: s.name)
 

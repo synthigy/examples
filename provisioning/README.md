@@ -11,7 +11,7 @@ nothing about the examples, and the tenant image knows nothing about leases.
 sandbox.neyho.com (outer engine)
 ├── App examples-tenant      the examples (tenant/), one client per slot
 │     ├── julia, oskar, ...  slots: clients the group "Sandbox Operators" administers
-│     └── frank, lujan       not administered by it: never seen, never touched
+│     └── frank, lujan       not administered by it: never touched, whatever the provisioner's rights
 ├── App provisioner          this directory, client "provisioner"
 └── dataset Sandbox          Sandbox Slot, Sandbox Lease, Sandbox Refusal
 ```
