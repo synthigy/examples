@@ -1,0 +1,11 @@
+{
+  "app": "sandbox-request",
+  "clientId": "try",
+  "kind": "service",
+  "rootDir": ".",
+  "buildCommand": "mkdir -p sandbox-request/out && docker build --platform linux/amd64 -f sandbox-request/Dockerfile -t sandbox-request . && rm -f sandbox-request/out/sandbox-request.tar && docker save -o sandbox-request/out/sandbox-request.tar sandbox-request",
+  "image": "sandbox-request/out/sandbox-request.tar",
+  "healthCheckPath": "/health",
+  "resources": { "memoryMB": 128, "cpuMillicores": 250 },
+  "description": "The public Try Synthigy page: a visitor asks for a sandbox and the provisioner lends one"
+}
