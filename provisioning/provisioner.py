@@ -20,7 +20,7 @@ sees one it wipes it, to start from a known password.
 
 API (all but /health need `Authorization: Bearer $PROVISIONER_TOKEN`):
 
-  POST   /leases        {"email"?: str}   -> 201 lease | 503 no free slot
+  POST   /leases        {"email"?, "ip"?} -> 201 lease | 503 no free slot
   GET    /leases/{id}                     -> 200 lease | 404 (ended)
   DELETE /leases/{id}                     -> 204, the slot is wiped now
   GET    /slots                           -> every managed slot and its phase
@@ -193,6 +193,24 @@ async def drop_var(slot: Slot, name: str) -> None:
         await c().delete("app_variable", {"xid": have["xid"]})
 
 
+# ── history: the Sandbox dataset (Sandbox@0.1.0.json), on this engine ──
+# Optional: without the dataset, or without the rights on it, leasing goes on
+# and each write logs a warning.
+
+
+async def record(entity: str, rec: dict) -> None:
+    try:
+        await c().stack(entity, rec)
+    except Exception as e:
+        log.warning("history: %s not written: %s", entity, e)
+
+
+def lease_record(lease: dict, slot: Slot) -> dict:
+    return {"xid": lease["record"], "lease_id": lease["id"], "slot": slot.name,
+            "email": lease.get("email"), "ip": lease.get("ip"),
+            "started_on": lease["started_at"], "expires_on": lease["expires_at"]}
+
+
 # ── the lifecycle ──────────────────────────────────────────────────────
 
 
@@ -200,6 +218,10 @@ async def wipe(slot: Slot, why: str) -> None:
     """New password, no lease, then app-hard-reset: the slot boots empty and
     start.sh creates the superuser from the variables it now has."""
     log.info("wiping %s (%s)", slot.name, why)
+    lease = slot.lease
+    if lease and lease.get("record"):
+        reason = {"lease ended": "expired", "ended early": "ended_early"}.get(why, "error")
+        await record("sandbox_lease", {"xid": lease["record"], "ended_on": iso(now()), "end_reason": reason})
     await set_var(slot, V_USER, ADMIN_USER)
     await set_var(slot, V_PASS, password())
     await drop_var(slot, V_LEASE)
@@ -312,6 +334,7 @@ def lease_view(slot: Slot) -> dict:
 
 class LeaseRequest(BaseModel):
     email: str | None = None
+    ip: str | None = None  # the visitor's address, as the calling app saw it
 
 
 @app.get("/health")
@@ -333,14 +356,18 @@ async def create_lease(req: LeaseRequest, authorization: str | None = Header(Non
     async with lock:
         free = sorted((s for s in await read_pool() if s.phase() == "ready"), key=lambda s: s.name)
         if not free:
+            await record("sandbox_refusal", {"requested_on": iso(now()), "email": req.email,
+                                             "ip": req.ip, "reason": "no_free_slot"})
             raise HTTPException(503, {"error": "no_free_slot", "retry_after": 60})
         slot = free[0]
         start = now()
-        lease = {"id": secrets.token_urlsafe(12), "email": req.email,
+        lease = {"id": secrets.token_urlsafe(12), "record": synthigy.new_xid(),
+                 "email": req.email, "ip": req.ip,
                  "started_at": iso(start),
                  "expires_at": iso(start + dt.timedelta(minutes=LEASE_MINUTES))}
         await set_var(slot, V_LEASE, json.dumps(lease), "sdk")
         slot.vars[V_LEASE] = {"name": V_LEASE, "value": json.dumps(lease)}
+        await record("sandbox_lease", lease_record(lease, slot))
         log.info("leased %s to %s until %s", slot.name, req.email or "anonymous", lease["expires_at"])
         return lease_view(slot)
 

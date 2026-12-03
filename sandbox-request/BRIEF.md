@@ -26,7 +26,7 @@ secret: call the API **only from your server**, never from the browser.
 
 | | Body | Answer |
 |---|---|---|
-| `POST /leases` | `{"email"?: string}` | `201` lease, or `503 {"detail": {"error": "no_free_slot", "retry_after": 60}}` when every slot is taken or being wiped |
+| `POST /leases` | `{"email"?: string, "ip"?: string}` (the visitor's address; the provisioner keeps it in its history) | `201` lease, or `503 {"detail": {"error": "no_free_slot", "retry_after": 60}}` when every slot is taken or being wiped |
 | `GET /leases/{lease_id}` | | `200` lease, or `404` once it has ended |
 | `DELETE /leases/{lease_id}` | | `204`; the visitor ends their sandbox early |
 | `GET /health` | | `200` |
@@ -63,7 +63,8 @@ Full details: `provisioning/README.md`.
    minutes, then everything is erased), and one button: *Start my sandbox*. An
    optional email field. A line saying the sandbox is shared with nobody and
    wiped afterwards, so they should not put real data in it.
-2. **Asking.** On submit your server calls `POST /leases`.
+2. **Asking.** On submit your server calls `POST /leases` with the email and
+   the visitor's IP.
    - `201`: store `lease_id` in an HttpOnly, Secure, SameSite=Lax cookie and go
      to the sandbox page.
    - `503`: show "all sandboxes are busy", and retry automatically after

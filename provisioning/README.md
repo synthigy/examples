@@ -34,13 +34,27 @@ The password is kept as a plain (not sensitive) variable: the provisioner has
 to read it back to hand it to the visitor. It guards a throwaway slot for 15
 minutes, and only the App's owners and admins can read it.
 
+## History
+
+Each lease and each refused request is also written to the **Sandbox** dataset
+on this engine (`Sandbox@0.1.0.json`): `Sandbox Lease` (lease id, slot, email,
+IP, started, expires, ended, end reason) and `Sandbox Refusal` (when, email, IP,
+reason). Leasing never depends on it: without the dataset, or the rights on it,
+a write logs a warning and the lease goes on.
+
+```sh
+synthigy exec -- python3 provisioning/deploy_dataset.py   # the dataset and the role "Sandbox Provisioner"
+```
+
+Then give the user `provisioner` the role **Sandbox Provisioner** in Studio.
+
 ## API
 
 Every route but `/health` needs `Authorization: Bearer $PROVISIONER_TOKEN`.
 
 | | | |
 |---|---|---|
-| `POST /leases` | `{"email"?: str}` | `201` lease, or `503 {"detail": {"error": "no_free_slot", "retry_after": 60}}` |
+| `POST /leases` | `{"email"?: str, "ip"?: str}` | `201` lease, or `503 {"detail": {"error": "no_free_slot", "retry_after": 60}}` |
 | `GET /leases/{id}` | | `200` lease, or `404` once it ended |
 | `DELETE /leases/{id}` | | `204`; the slot is wiped now |
 | `GET /slots` | | every managed slot: `slot`, `phase`, `status`, `url`, `expires_at` |

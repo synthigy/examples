@@ -1,0 +1,32 @@
+[
+ {
+  "xid": "CqrY478rHqMcBvPCu92973",
+  "name": "Sandbox Provisioner",
+  "active": true,
+  "description": "Writes the Sandbox dataset's history (leases, refusals); held by the provisioner App's service user.",
+  "read_entities": [
+   {
+    "xid": "LJqKUmZzuG9P2TZoSyZLNB"
+   },
+   {
+    "xid": "Rpc8ZqqPd81foayjo8aM9Y"
+   }
+  ],
+  "create_entities": [
+   {
+    "xid": "LJqKUmZzuG9P2TZoSyZLNB"
+   },
+   {
+    "xid": "Rpc8ZqqPd81foayjo8aM9Y"
+   }
+  ],
+  "update_entities": [
+   {
+    "xid": "LJqKUmZzuG9P2TZoSyZLNB"
+   },
+   {
+    "xid": "Rpc8ZqqPd81foayjo8aM9Y"
+   }
+  ]
+ }
+]
