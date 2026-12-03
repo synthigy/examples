@@ -43,10 +43,12 @@ reason). Leasing never depends on it: without the dataset, or the rights on it,
 a write logs a warning and the lease goes on.
 
 ```sh
-synthigy exec -- python3 provisioning/deploy_dataset.py   # the dataset and the role "Sandbox Provisioner"
+synthigy exec -- python3 provisioning/deploy_dataset.py
 ```
 
-Then give the user `provisioner` the role **Sandbox Provisioner** in Studio.
+Then, in Studio on that engine: create the role **Sandbox Provisioner** with
+create, read and update on `Sandbox Lease` and `Sandbox Refusal`, and give it
+to the user `provisioner`.
 
 ## API
 
