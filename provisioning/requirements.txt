@@ -1,0 +1,3 @@
+synthigy==0.6.0
+fastapi>=0.110
+uvicorn>=0.29

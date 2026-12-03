@@ -1,0 +1,11 @@
+{
+  "app": "provisioner",
+  "clientId": "provisioner",
+  "kind": "service",
+  "rootDir": "provisioning",
+  "buildCommand": "mkdir -p out && docker build --platform linux/amd64 -t provisioner . && rm -f out/provisioner.tar && docker save -o out/provisioner.tar provisioner",
+  "image": "out/provisioner.tar",
+  "healthCheckPath": "/health",
+  "resources": { "memoryMB": 128, "cpuMillicores": 250 },
+  "description": "Lends visitors a slot of examples-tenant for a limited time, then wipes it"
+}
