@@ -30,6 +30,26 @@ cd "$P"
 # the landing page answers on landing.<this tenant's host>; every example links back to it
 landing=""
 [ -n "$SYNTHIGY_APP_URL" ] && landing=$(printf '%s' "$SYNTHIGY_APP_URL" | sed 's#://#://landing.#; s#/*$#/#')
+# every example's tools rail signs in with this engine's Synthigy Tools client, which
+# returns only to callbacks it lists: add <app>.<this tenant's host>/synthigy-callback.html
+if [ -n "$SYNTHIGY_APP_URL" ]; then
+  { synthigy --env "$P/.synthigy/.env" iam export client "Synthigy Tools" |
+    APP_URL="$SYNTHIGY_APP_URL" NAMES="$(ls apps | sed -n 's/\.app\.json$//p')" python3 -c '
+import json, os, sys
+from urllib.parse import urlsplit
+u = urlsplit(os.environ["APP_URL"])
+clients = json.load(sys.stdin)
+for c in clients:
+    r = c.setdefault("settings", {}).setdefault("redirections", [])
+    for n in os.environ["NAMES"].split():
+        cb = "%s://%s.%s/synthigy-callback.html" % (u.scheme, n, u.netloc)
+        if cb not in r:
+            r.append(cb)
+json.dump(clients, sys.stdout)' > "$P/tools-client.json" &&
+    synthigy --env "$P/.synthigy/.env" iam import client "$P/tools-client.json" >/dev/null; } 2>/dev/null ||
+    echo "examples: Synthigy Tools redirects not updated" >&2
+fi
+
 for m in apps/*.app.json; do
   name=$(basename "$m" .app.json)
   echo "examples: deploying $name"
