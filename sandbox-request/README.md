@@ -31,7 +31,8 @@ receives HTML, plus a yes/no from `/status`.
 Limits, all in memory (a restart forgets them; leases are unaffected):
 
 - one live lease per browser (the cookie) and per IP (the first
-  `X-Forwarded-For` entry), until its `expires_at`;
+  `X-Forwarded-For` entry), until its `expires_at`: another browser on that IP
+  is handed the same lease (cookie, then the sandbox page), not a new one;
 - `RATE_LIMIT` starts per IP per `RATE_WINDOW_MINUTES` (3 per 10 by default;
   "busy" answers don't count, failures do);
 - once the provisioner says "no free slot", nobody asks again before its
@@ -68,7 +69,7 @@ PROVISIONER_URL=http://localhost:8090 PROVISIONER_TOKEN=dev \
 The fake one takes `FAKE_SLOTS`, `FAKE_LEASE_SECONDS` and `FAKE_BUSY=1`, and
 `curl -X POST 'localhost:8090/_busy?on=1'` (or `on=0`) flips "everything busy"
 while it runs. Every request from your machine is one IP, so after a start the
-second browser sees "a sandbox is already running from here"; send a different
+second browser opens the same sandbox; send a different
 `X-Forwarded-For` to act as another visitor.
 
 To try the real provisioner, point `PROVISIONER_URL` at it with a real token,

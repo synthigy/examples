@@ -152,7 +152,8 @@ async function start(req, res) {
   sweep()
   const ip = clientIp(req), now = Date.now()
   const live = liveByIp.get(ip)
-  if (live) return send(res, 429, ipTakenPage(live.until))
+  // this network already has one: this browser joins it rather than hitting a wall
+  if (live) return redirect(res, "/", { "set-cookie": leaseCookie(live.leaseId, Math.ceil((live.until - now) / 1000) + 60) })
   const starts = startsByIp.get(ip) ?? []
   if (starts.length >= RATE_LIMIT) {
     const wait = Math.ceil((starts[0] + RATE_WINDOW_MS - now) / 60_000)
@@ -418,17 +419,6 @@ function busyPage(seconds, email) {
 })();
 </script>`
   return layout("All sandboxes are busy · Try Synthigy", main, { script })
-}
-
-function ipTakenPage(until) {
-  const mins = Math.max(1, Math.ceil((until - Date.now()) / 60_000))
-  return layout("Already running · Try Synthigy", `
-<section class="wrap" style="max-width:640px">
-  <span class="kicker"><b>Synthigy</b> · one at a time</span>
-  <h1 class="big">A sandbox is already<br><span>running from here.</span></h1>
-  <p class="lede">Your network already has a live sandbox, perhaps in another browser. Use that one, or start a new one when it ends in about ${mins} minute${mins === 1 ? "" : "s"}.</p>
-  <p style="margin-top:28px"><a class="btn ghost" href="/">Back</a></p>
-</section>`)
 }
 
 function errorPage(message, { action = "home", email = "" } = {}) {
