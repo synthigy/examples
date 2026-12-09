@@ -36,7 +36,14 @@ API (all but /health need `Authorization: Bearer $PROVISIONER_TOKEN`):
   GET    /leases/{id}                     -> 200 lease | 404 (ended)
   DELETE /leases/{id}                     -> 204, the slot is wiped now
   GET    /slots                           -> every slot and its phase
+  GET    /drain                           -> {"draining_until", "leased"}
+  POST   /drain {"minutes"?: int}         -> no new leases until then (default 60, at most 180)
+  DELETE /drain                           -> leases again
   GET    /health                          -> 200
+
+Drain is for a rollout of the tenant App, which restarts every slot: CI drains,
+waits until no slot is leased, deploys, then ends the drain. It lives in memory
+and ends on its own, so a CI run that dies never leaves the sandbox closed.
 """
 
 from __future__ import annotations
@@ -411,6 +418,18 @@ def lease_view(slot: Slot) -> dict:
     }
 
 
+# no new leases before this (a rollout of the tenant App is coming); None: leasing
+draining_until: dt.datetime | None = None
+
+
+def draining() -> bool:
+    return draining_until is not None and draining_until > now()
+
+
+class DrainRequest(BaseModel):
+    minutes: int = 60
+
+
 class LeaseRequest(BaseModel):
     email: str | None = None
     ip: str | None = None  # the visitor's address, as the calling app saw it
@@ -433,6 +452,10 @@ async def slots(authorization: str | None = Header(None)):
 @app.post("/leases", status_code=201)
 async def create_lease(req: LeaseRequest, authorization: str | None = Header(None)):
     authorize(authorization)
+    if draining():
+        await c().stack("sandbox_refusal", {"requested_on": iso(now()), "email": req.email,
+                                            "ip": req.ip, "reason": "draining"})
+        raise HTTPException(503, {"error": "draining", "retry_after": 120})
     async with lock:
         pool = await read_pool()
         free = sorted((s for s in pool if s.phase == "ready" and s.rec.get("in_pool")
@@ -455,6 +478,36 @@ async def create_lease(req: LeaseRequest, authorization: str | None = Header(Non
         # the next one starts warming now, not at the next tick
         await balance(pool)
         return lease_view(slot)
+
+
+async def drain_view() -> dict:
+    pool = await read_pool()
+    return {"draining_until": iso(draining_until) if draining() else None,
+            "leased": sum(1 for s in pool if s.phase == "leased")}
+
+
+@app.get("/drain")
+async def get_drain(authorization: str | None = Header(None)):
+    authorize(authorization)
+    return await drain_view()
+
+
+@app.post("/drain")
+async def start_drain(req: DrainRequest, authorization: str | None = Header(None)):
+    global draining_until
+    authorize(authorization)
+    draining_until = now() + dt.timedelta(minutes=max(1, min(req.minutes, 180)))
+    log.info("draining until %s", iso(draining_until))
+    return await drain_view()
+
+
+@app.delete("/drain", status_code=204)
+async def end_drain(authorization: str | None = Header(None)):
+    global draining_until
+    authorize(authorization)
+    draining_until = None
+    log.info("drain ended")
+    return Response(status_code=204)
 
 
 async def find(lease_id: str) -> Slot:

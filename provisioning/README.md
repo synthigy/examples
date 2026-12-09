@@ -81,6 +81,9 @@ Every route but `/health` needs `Authorization: Bearer $PROVISIONER_TOKEN`.
 | `GET /leases/{id}` | | `200` lease, or `404` once it ended |
 | `DELETE /leases/{id}` | | `204`; the slot is wiped now |
 | `GET /slots` | | every slot: `slot`, `phase`, `in_pool`, `phase_since`, `status`, `url`, `expires_at`, `last_error` |
+| `GET /drain` | | `{"draining_until", "leased"}` |
+| `POST /drain` | `{"minutes"?: int}` | no new leases until then (default 60, at most 180): `503 {"detail": {"error": "draining", "retry_after": 120}}` |
+| `DELETE /drain` | | `204`; leasing again |
 | `GET /health` | | `200` |
 
 A lease:
@@ -105,6 +108,14 @@ A lease:
   "admin": {"username": "admin", "password": "..."}
 }
 ```
+
+## Drain, for a rollout
+
+A deploy of `examples-tenant` restarts every slot, one after another, leased
+ones too. CI (`.github/workflows/sandbox.yml`) first drains: no new leases,
+the running ones end as usual. Once `GET /drain` says `"leased": 0` it deploys,
+then `DELETE /drain`. The drain lives in memory and ends on its own, so a CI
+run that dies never leaves the sandbox closed; a provisioner restart ends it too.
 
 ## Variables
 

@@ -170,10 +170,11 @@ async function start(req, res) {
     console.log(`lease ${r.json.lease_id} on ${r.json.slot} until ${r.json.expires_at}`)
     return redirect(res, "/", { "set-cookie": leaseCookie(r.json.lease_id, Math.ceil((until - now) / 1000) + 60) })
   }
-  if (r.status === 503 && r.json?.detail?.error === "no_free_slot") {
+  const why = r.status === 503 && r.json?.detail?.error
+  if (why === "no_free_slot" || why === "draining") {
     const after = Math.max(10, Number(r.json.detail.retry_after) || 60)
     busyUntil = now + after * 1000
-    return send(res, 503, busyPage(after, email))
+    return send(res, 503, busyPage(after, email, why === "draining"))
   }
   startsByIp.set(ip, [...starts, now]) // failures count too: no hammering a broken API
   console.error(`POST /leases answered ${r.status}`, r.json)
@@ -388,12 +389,15 @@ document.querySelectorAll("form[data-once]").forEach(function (f) {
 });
 </script>`
 
-function busyPage(seconds, email) {
+function busyPage(seconds, email, updating = false) {
   const main = `
 <section class="wrap" style="max-width:640px">
-  <span class="kicker"><b>Synthigy</b> · all busy</span>
-  <h1 class="big">Every sandbox is<br><span>in use right now.</span></h1>
-  <p class="lede">Sandboxes free up as others finish. Keep this page open: we will try again in
+  <span class="kicker"><b>Synthigy</b> · ${updating ? "updating" : "all busy"}</span>
+  ${updating
+    ? `<h1 class="big">The sandboxes are<br><span>being updated.</span></h1>
+  <p class="lede">A new version is rolling out, which takes a few minutes. Keep this page open: we will try again in`
+    : `<h1 class="big">Every sandbox is<br><span>in use right now.</span></h1>
+  <p class="lede">Sandboxes free up as others finish. Keep this page open: we will try again in`}
     <span class="countdown" id="wait">${seconds}</span>&nbsp;seconds, on our own.</p>
   <form class="card" method="post" action="/start" id="retry" style="padding:22px;margin-top:28px;display:flex;flex-direction:column;gap:14px">
     <label class="field"><span>Email <span class="faint">(optional, sent with your sandbox request)</span></span>

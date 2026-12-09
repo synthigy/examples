@@ -7,6 +7,7 @@
 //   FAKE_LEASE_SECONDS=120   lease length
 //   FAKE_BUSY=1              answer every POST /leases with 503
 //   POST /_busy?on=1|0       flip FAKE_BUSY while it runs (no token needed)
+//   POST /_drain?on=1|0      as the real one's drain: new leases get 503 "draining"
 import http from "node:http"
 import { randomBytes } from "node:crypto"
 
@@ -15,6 +16,7 @@ const TOKEN = process.env.PROVISIONER_TOKEN ?? "dev"
 const SLOTS = (process.env.FAKE_SLOTS ?? "julia,oskar").split(",").map((s) => s.trim()).filter(Boolean)
 const LEASE_SECONDS = Number(process.env.FAKE_LEASE_SECONDS ?? 120)
 let busy = process.env.FAKE_BUSY === "1"
+let draining = false
 
 const leases = new Map() // lease_id -> lease
 
@@ -57,6 +59,10 @@ http.createServer(async (req, res) => {
   sweep()
 
   if (url.pathname === "/health") return send(res, 200, { ok: true })
+  if (url.pathname === "/_drain" && req.method === "POST") {
+    draining = url.searchParams.get("on") === "1"
+    return send(res, 200, { draining })
+  }
   if (url.pathname === "/_busy" && req.method === "POST") {
     busy = url.searchParams.get("on") === "1"
     return send(res, 200, { busy })
@@ -66,6 +72,7 @@ http.createServer(async (req, res) => {
   if (url.pathname === "/leases" && req.method === "POST") {
     const taken = new Set([...leases.values()].map((l) => l.slot))
     const free = SLOTS.find((s) => !taken.has(s))
+    if (draining) return send(res, 503, { detail: { error: "draining", retry_after: 20 } })
     if (busy || !free) return send(res, 503, { detail: { error: "no_free_slot", retry_after: 20 } })
     const email = (() => { try { return JSON.parse(body || "{}").email } catch { return undefined } })()
     const l = lease(free, email)
