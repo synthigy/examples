@@ -1,0 +1,156 @@
+name: sandbox
+
+# Builds the sandbox's three Apps on every PR that touches them, and deploys
+# them to sandbox.neyho.com on main:
+#   provisioner      provisioning/            deployed at once
+#   try              sandbox-request/         deployed at once
+#   examples-tenant  tenant/ and the examples behind a reviewer (environment
+#                                             "sandbox-tenant"), with the
+#                                             provisioner drained first: the
+#                                             rollout restarts every slot
+#
+# Repository settings it needs (Settings → Environments):
+#   sandbox, sandbox-tenant   secrets SYNTHIGY_CLIENT_ID, SYNTHIGY_CLIENT_SECRET
+#                             (the ci-deployer client), PROVISIONER_TOKEN
+#   sandbox-tenant            a required reviewer
+#   repository variable       SYNTHIGY_CLI_URL: where the linux/amd64 synthigy
+#                             CLI binary is downloaded from
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      tenant:
+        description: Build and deploy examples-tenant even without changes
+        type: boolean
+        default: false
+
+env:
+  SYNTHIGY_ENDPOINT: https://sandbox.neyho.com
+  PROVISIONER_URL: https://provisioner.sandbox.neyho.com
+  SYNTHIGY_NO_UPDATE_CHECK: "1"
+  DEPLOY: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+
+concurrency:
+  group: sandbox-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      provisioner: ${{ steps.f.outputs.provisioner }}
+      try: ${{ steps.f.outputs.try }}
+      tenant: ${{ steps.f.outputs.tenant == 'true' || inputs.tenant == true }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: f
+        with:
+          filters: |
+            provisioner:
+              - provisioning/**
+              - apps/provisioner.app.json
+            try:
+              - sandbox-request/**
+              - shared/theme.css
+              - apps/sandbox-request.app.json
+            tenant:
+              - tenant/**
+              - apps/examples-tenant.app.json
+              - apps/movies-js.app.json
+              - apps/chat.app.json
+              - apps/project-management.app.json
+              - apps/music-py.app.json
+              - apps/landing.app.json
+              - movies/js/**
+              - chat/clj/**
+              - project-management/go/**
+              - music/py/**
+              - landing/**
+              - shared/**
+              - scripts/**
+
+  provisioner:
+    needs: changes
+    if: needs.changes.outputs.provisioner == 'true'
+    runs-on: ubuntu-latest
+    environment: ${{ github.event_name != 'pull_request' && 'sandbox' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: ./.github/actions/synthigy-cli
+        with:
+          url: ${{ vars.SYNTHIGY_CLI_URL }}
+          client-id: ${{ secrets.SYNTHIGY_CLIENT_ID }}
+          client-secret: ${{ secrets.SYNTHIGY_CLIENT_SECRET }}
+      - run: synthigy app pack provisioner
+      - if: env.DEPLOY == 'true'
+        run: synthigy app deploy dist/provisioner-*.tar
+
+  try:
+    needs: changes
+    if: needs.changes.outputs.try == 'true'
+    runs-on: ubuntu-latest
+    environment: ${{ github.event_name != 'pull_request' && 'sandbox' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: ./.github/actions/synthigy-cli
+        with:
+          url: ${{ vars.SYNTHIGY_CLI_URL }}
+          client-id: ${{ secrets.SYNTHIGY_CLIENT_ID }}
+          client-secret: ${{ secrets.SYNTHIGY_CLIENT_SECRET }}
+      - run: synthigy app pack sandbox-request
+      - if: env.DEPLOY == 'true'
+        run: synthigy app deploy dist/sandbox-request-*.tar
+
+  tenant:
+    needs: changes
+    if: needs.changes.outputs.tenant == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    environment: ${{ github.event_name != 'pull_request' && 'sandbox-tenant' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-go@v5
+        with: { go-version: '1.26', cache: false }
+      - uses: ko-build/setup-ko@v0.9
+      - uses: ./.github/actions/synthigy-cli
+        with:
+          url: ${{ vars.SYNTHIGY_CLI_URL }}
+          version-file: tenant/SYNTHIGY_VERSION
+          client-id: ${{ secrets.SYNTHIGY_CLIENT_ID }}
+          client-secret: ${{ secrets.SYNTHIGY_CLIENT_SECRET }}
+
+      # build.sh puts the CLI on PATH and its engine jar into the image: both are tenant/SYNTHIGY_VERSION
+      - name: Pack examples-tenant
+        run: |
+          export SYNTHIGY_VERSION=$(cat tenant/SYNTHIGY_VERSION)
+          synthigy app pack examples-tenant
+          ls -lh dist/examples-tenant-*.tar
+
+      - name: Drain the provisioner, wait for the leases to end
+        if: env.DEPLOY == 'true'
+        env: { TOKEN: "${{ secrets.PROVISIONER_TOKEN }}" }
+        run: |
+          auth="Authorization: Bearer $TOKEN"
+          curl -fsS -X POST -H "$auth" -H 'content-type: application/json' -d '{"minutes": 120}' "$PROVISIONER_URL/drain"
+          for i in $(seq 80); do
+            n=$(curl -fsS -H "$auth" "$PROVISIONER_URL/drain" | jq .leased)
+            [ "$n" = 0 ] && exit 0
+            echo "$n slot(s) still leased"; sleep 15
+          done
+          echo "leases did not end in 20 minutes" >&2; exit 1
+
+      - name: Deploy examples-tenant (rolls every running slot)
+        if: env.DEPLOY == 'true'
+        run: synthigy app deploy dist/examples-tenant-*.tar --timeout 60m
+
+      - name: End the drain
+        if: always() && env.DEPLOY == 'true'
+        env: { TOKEN: "${{ secrets.PROVISIONER_TOKEN }}" }
+        run: |
+          curl -fsS -X DELETE -H "Authorization: Bearer $TOKEN" "$PROVISIONER_URL/drain"
