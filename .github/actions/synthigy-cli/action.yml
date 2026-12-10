@@ -32,6 +32,11 @@ runs:
         jq 'del(.clientId)' "$MANIFEST" > "$RUNNER_TEMP/m.json" && mv "$RUNNER_TEMP/m.json" "$MANIFEST"
     # a PR only packs: no identity needed, and none is there (no environment)
     - shell: bash
+      if: inputs.client-id == '' && env.DEPLOY == 'true'
+      run: |
+        echo "no SYNTHIGY_CLIENT_ID here: set it, SYNTHIGY_CLIENT_SECRET and PROVISIONER_TOKEN in the environment \"sandbox\"" >&2
+        exit 1
+    - shell: bash
       if: inputs.client-id != ''
       env:
         ID: ${{ inputs.client-id }}
