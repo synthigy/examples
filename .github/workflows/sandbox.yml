@@ -18,12 +18,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # by hand: build and deploy all three, whatever changed (the provisioner before the tenant, as always)
   workflow_dispatch:
-    inputs:
-      tenant:
-        description: Build and deploy examples-tenant even without changes
-        type: boolean
-        default: false
 
 env:
   SYNTHIGY_ENDPOINT: https://sandbox.neyho.com
@@ -39,9 +35,9 @@ jobs:
   changes:
     runs-on: ubuntu-latest
     outputs:
-      provisioner: ${{ steps.f.outputs.provisioner }}
-      try: ${{ steps.f.outputs.try }}
-      tenant: ${{ steps.f.outputs.tenant == 'true' || inputs.tenant == true }}
+      provisioner: ${{ steps.f.outputs.provisioner == 'true' || github.event_name == 'workflow_dispatch' }}
+      try: ${{ steps.f.outputs.try == 'true' || github.event_name == 'workflow_dispatch' }}
+      tenant: ${{ steps.f.outputs.tenant == 'true' || github.event_name == 'workflow_dispatch' }}
     steps:
       - uses: actions/checkout@v4
       - uses: dorny/paths-filter@v3
