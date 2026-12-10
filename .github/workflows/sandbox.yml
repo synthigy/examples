@@ -4,15 +4,15 @@ name: sandbox
 # them to sandbox.neyho.com on main:
 #   provisioner      provisioning/            deployed at once
 #   try              sandbox-request/         deployed at once
-#   examples-tenant  tenant/ and the examples behind a reviewer (environment
-#                                             "sandbox-tenant"), with the
-#                                             provisioner drained first: the
-#                                             rollout restarts every slot
+#   examples-tenant  tenant/ and the examples deployed at once too, with the
+#                                             provisioner drained first: no new
+#                                             leases, the running ones end as
+#                                             usual, then the rollout restarts
+#                                             every slot
 #
 # Repository settings it needs (Settings → Environments):
-#   sandbox, sandbox-tenant   secrets SYNTHIGY_CLIENT_ID, SYNTHIGY_CLIENT_SECRET
-#                             (the ci-deployer client), PROVISIONER_TOKEN
-#   sandbox-tenant            a required reviewer
+#   sandbox          deployment branches: main only; secrets SYNTHIGY_CLIENT_ID,
+#                    SYNTHIGY_CLIENT_SECRET (the ci-deployer client), PROVISIONER_TOKEN
 # The CLI is the official release named in tenant/SYNTHIGY_VERSION, for all three.
 on:
   push:
@@ -108,11 +108,12 @@ jobs:
         run: synthigy app deploy dist/sandbox-request-*.tar
 
   tenant:
-    needs: changes
-    if: needs.changes.outputs.tenant == 'true'
+    # after the provisioner: a provisioner restart ends a drain, and the drain is what this job leans on
+    needs: [changes, provisioner]
+    if: ${{ !cancelled() && needs.changes.outputs.tenant == 'true' && needs.provisioner.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
-    environment: ${{ github.event_name != 'pull_request' && 'sandbox-tenant' || '' }}
+    environment: ${{ github.event_name != 'pull_request' && 'sandbox' || '' }}
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
