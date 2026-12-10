@@ -1,12 +1,9 @@
 name: synthigy CLI
-description: Installs the synthigy CLI and signs it in as a service client (no browser), through a profile outside the repo.
+description: Installs the synthigy CLI (the official installer, synthigy/tooling releases, sha256-checked) and signs it in as a service client (no browser), through a profile outside the repo.
 inputs:
-  url:
-    description: Where the linux/amd64 CLI binary is downloaded from
-    required: true
   version-file:
-    description: A file naming the release to pin the CLI to (synthigy upgrade --version)
-    required: false
+    description: A file naming the release to install, e.g. v0.6.6
+    required: true
   client-id:
     required: false
   client-secret:
@@ -16,16 +13,12 @@ runs:
   steps:
     - shell: bash
       env:
-        URL: ${{ inputs.url }}
         VERSION_FILE: ${{ inputs.version-file }}
       run: |
-        [ -n "$URL" ] || { echo "set the repository variable SYNTHIGY_CLI_URL" >&2; exit 1; }
-        mkdir -p "$HOME/.local/bin"
-        curl -fsSL "$URL" -o "$HOME/.local/bin/synthigy"
-        chmod +x "$HOME/.local/bin/synthigy"
+        v=$(tr -d '[:space:]' < "$VERSION_FILE")
+        curl -fsSL "https://raw.githubusercontent.com/synthigy/tooling/$v/install.sh" -o "$RUNNER_TEMP/install.sh"
+        SYNTHIGY_INSTALL_DIR="$HOME/.local/bin" sh "$RUNNER_TEMP/install.sh" "$v"
         echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-        [ -z "$VERSION_FILE" ] || "$HOME/.local/bin/synthigy" upgrade --version "$(cat "$VERSION_FILE")"
-        "$HOME/.local/bin/synthigy" version
     # a PR only packs: no identity needed, and none is there (no environment)
     - shell: bash
       if: inputs.client-id != ''
