@@ -36,13 +36,13 @@ API (all but /health need `Authorization: Bearer $PROVISIONER_TOKEN`):
   GET    /leases/{id}                     -> 200 lease | 404 (ended)
   DELETE /leases/{id}                     -> 204, the slot is wiped now
   GET    /slots                           -> every slot and its phase
-  GET    /drain                           -> {"draining_until", "leased"}
+  GET    /drain                           -> {"draining_until", "leased", "rollout"}
   POST   /drain {"minutes"?: int}         -> no new leases until then (default 60, at most 180)
   DELETE /drain                           -> leases again
   GET    /health                          -> 200
 
 Drain is for a rollout of the tenant App, which restarts every slot: CI drains,
-waits until no slot is leased, deploys, then ends the drain. It lives in memory
+waits until no slot is leased, deploys, waits for "rollout", then ends the drain. It lives in memory
 and ends on its own, so a CI run that dies never leaves the sandbox closed.
 """
 
@@ -480,10 +480,28 @@ async def create_lease(req: LeaseRequest, authorization: str | None = Header(Non
         return lease_view(slot)
 
 
+def rollout_view(pool: list[Slot]) -> dict:
+    """Where a deploy of the tenant App is: CI's deployer may not read the clients, the provisioner may.
+    A switched-off slot is done (it starts the active image when switched on); a running one is done on
+    the active version; one that failed on it keeps its old version with a last_error, and halts the rest."""
+    slots, done, failed = [], True, False
+    for s in pool:
+        run = (s.state.get("running") or {}).get("version")
+        want = (s.state.get("active") or {}).get("version")
+        ok = not s.active or (run == want and s.status == "running")
+        err = s.state.get("last_error")
+        done = done and ok
+        failed = failed or (not ok and bool(err) and run != want)
+        slots.append({"name": s.name, "status": s.status, "version": run, "active_version": want,
+                      "done": ok, "last_error": err})
+    return {"done": done, "failed": failed, "slots": slots}
+
+
 async def drain_view() -> dict:
     pool = await read_pool()
     return {"draining_until": iso(draining_until) if draining() else None,
-            "leased": sum(1 for s in pool if s.phase == "leased")}
+            "leased": sum(1 for s in pool if s.phase == "leased"),
+            "rollout": rollout_view(pool)}
 
 
 @app.get("/drain")

@@ -4,6 +4,9 @@ inputs:
   version-file:
     description: A file naming the release to install, e.g. v0.6.6
     required: true
+  manifest:
+    description: The App's manifest; its clientId is dropped before pack (see below)
+    required: true
   client-id:
     required: false
   client-secret:
@@ -19,6 +22,14 @@ runs:
         curl -fsSL "https://raw.githubusercontent.com/synthigy/tooling/$v/install.sh" -o "$RUNNER_TEMP/install.sh"
         SYNTHIGY_INSTALL_DIR="$HOME/.local/bin" sh "$RUNNER_TEMP/install.sh" "$v"
         echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+    # The App's clients are in it already, and a deployer may not change a client: with clientId in
+    # the packed manifest, deploy is refused. The version is fixed first, so pack is not -dirty.
+    - shell: bash
+      env:
+        MANIFEST: ${{ inputs.manifest }}
+      run: |
+        echo "PACK_VERSION=$(git describe --tags --always)" >> "$GITHUB_ENV"
+        jq 'del(.clientId)' "$MANIFEST" > "$RUNNER_TEMP/m.json" && mv "$RUNNER_TEMP/m.json" "$MANIFEST"
     # a PR only packs: no identity needed, and none is there (no environment)
     - shell: bash
       if: inputs.client-id != ''

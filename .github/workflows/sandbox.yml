@@ -82,9 +82,10 @@ jobs:
       - uses: ./.github/actions/synthigy-cli
         with:
           version-file: tenant/SYNTHIGY_VERSION
+          manifest: apps/provisioner.app.json
           client-id: ${{ secrets.SYNTHIGY_CLIENT_ID }}
           client-secret: ${{ secrets.SYNTHIGY_CLIENT_SECRET }}
-      - run: synthigy app pack provisioner
+      - run: synthigy app pack provisioner --version "$PACK_VERSION"
       - if: env.DEPLOY == 'true'
         run: synthigy app deploy dist/provisioner-*.tar
 
@@ -99,9 +100,10 @@ jobs:
       - uses: ./.github/actions/synthigy-cli
         with:
           version-file: tenant/SYNTHIGY_VERSION
+          manifest: apps/sandbox-request.app.json
           client-id: ${{ secrets.SYNTHIGY_CLIENT_ID }}
           client-secret: ${{ secrets.SYNTHIGY_CLIENT_SECRET }}
-      - run: synthigy app pack sandbox-request
+      - run: synthigy app pack sandbox-request --version "$PACK_VERSION"
       - if: env.DEPLOY == 'true'
         run: synthigy app deploy dist/sandbox-request-*.tar
 
@@ -120,14 +122,15 @@ jobs:
       - uses: ./.github/actions/synthigy-cli
         with:
           version-file: tenant/SYNTHIGY_VERSION
+          manifest: apps/examples-tenant.app.json
           client-id: ${{ secrets.SYNTHIGY_CLIENT_ID }}
           client-secret: ${{ secrets.SYNTHIGY_CLIENT_SECRET }}
 
       # build.sh puts the CLI on PATH and its engine jar into the image: both are tenant/SYNTHIGY_VERSION
       - name: Pack examples-tenant
         run: |
-          export SYNTHIGY_VERSION=$(cat tenant/SYNTHIGY_VERSION)
-          synthigy app pack examples-tenant
+          export SYNTHIGY_VERSION=$(cat tenant/SYNTHIGY_VERSION) EXAMPLES_VERSION=$PACK_VERSION
+          synthigy app pack examples-tenant --version "$PACK_VERSION"
           ls -lh dist/examples-tenant-*.tar
 
       - name: Drain the provisioner, wait for the leases to end
@@ -146,6 +149,22 @@ jobs:
       - name: Deploy examples-tenant (rolls every running slot)
         if: env.DEPLOY == 'true'
         run: synthigy app deploy dist/examples-tenant-*.tar --timeout 60m
+
+      # the deployer may not read the App's clients, so deploy returns at once: the provisioner watches
+      - name: Wait for every slot to run it
+        if: env.DEPLOY == 'true'
+        env: { TOKEN: "${{ secrets.PROVISIONER_TOKEN }}" }
+        run: |
+          for i in $(seq 240); do
+            r=$(curl -fsS -H "Authorization: Bearer $TOKEN" "$PROVISIONER_URL/drain" | jq .rollout)
+            [ "$(jq .done <<<"$r")" = true ] && exit 0
+            if [ "$(jq .failed <<<"$r")" = true ]; then
+              jq -r '.slots[] | select(.done | not) | "\(.name) \(.status) \(.version) -> \(.active_version): \(.last_error)"' <<<"$r" >&2
+              exit 1
+            fi
+            jq -r '.slots[] | select(.done | not) | "  \(.name) \(.status) \(.version)"' <<<"$r"; sleep 15
+          done
+          echo "the rollout did not finish in 60 minutes" >&2; exit 1
 
       - name: End the drain
         if: always() && env.DEPLOY == 'true'
