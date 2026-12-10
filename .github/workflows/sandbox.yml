@@ -11,7 +11,7 @@ name: sandbox
 #                                             every slot
 #
 # Repository settings it needs (Settings → Environments):
-#   sandbox          deployment branches: main only; secrets SYNTHIGY_CLIENT_ID,
+#   hetzner          deployment branches: main only; secrets SYNTHIGY_CLIENT_ID,
 #                    SYNTHIGY_CLIENT_SECRET (the ci-deployer client), PROVISIONER_TOKEN
 # The CLI is the official release named in tenant/SYNTHIGY_VERSION, for all three.
 on:
@@ -84,7 +84,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.provisioner == 'true'
     runs-on: ubuntu-latest
-    environment: ${{ github.event_name != 'pull_request' && 'sandbox' || '' }}
+    environment: ${{ github.event_name != 'pull_request' && 'hetzner' || '' }}
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -102,7 +102,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.try == 'true'
     runs-on: ubuntu-latest
-    environment: ${{ github.event_name != 'pull_request' && 'sandbox' || '' }}
+    environment: ${{ github.event_name != 'pull_request' && 'hetzner' || '' }}
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -122,7 +122,7 @@ jobs:
     if: ${{ !cancelled() && needs.changes.outputs.tenant == 'true' && needs.provisioner.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
-    environment: ${{ github.event_name != 'pull_request' && 'sandbox' || '' }}
+    environment: ${{ github.event_name != 'pull_request' && 'hetzner' || '' }}
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }

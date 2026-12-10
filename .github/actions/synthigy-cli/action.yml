@@ -34,7 +34,7 @@ runs:
     - shell: bash
       if: inputs.client-id == '' && env.DEPLOY == 'true'
       run: |
-        echo "no SYNTHIGY_CLIENT_ID here: set it, SYNTHIGY_CLIENT_SECRET and PROVISIONER_TOKEN in the environment \"sandbox\"" >&2
+        echo "no SYNTHIGY_CLIENT_ID here: set it, SYNTHIGY_CLIENT_SECRET and PROVISIONER_TOKEN in the environment \"hetzner\"" >&2
         exit 1
     - shell: bash
       if: inputs.client-id != ''
