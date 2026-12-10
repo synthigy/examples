@@ -127,6 +127,25 @@ jobs:
           client-id: ${{ secrets.SYNTHIGY_CLIENT_ID }}
           client-secret: ${{ secrets.SYNTHIGY_CLIENT_SECRET }}
 
+      # project-management's BFF compiles against code generated from a live engine with its model
+      # (its README's Run steps). Neither the code nor the schema snapshot is committed, so a throwaway
+      # engine of the same version runs here for it, as scripts/bootstrap-instance.sh sets one up.
+      - name: Generate project-management's typed client
+        run: |
+          unset SYNTHIGY_ENV_FILE   # this is a local engine, not the sandbox
+          export SYNTHIGY_HOME="$RUNNER_TEMP/codegen-engine"
+          mkdir -p "$SYNTHIGY_HOME"
+          synthigy up --bundle sqlite --version "$(cat tenant/SYNTHIGY_VERSION)"
+          for i in $(seq 90); do curl -sf -o /dev/null --max-time 2 http://localhost:7887/oauth/jwks && break; sleep 2; done
+          secret=$(sed -n 's/^SYNTHIGY_CLIENT_SECRET=//p' project-management/go/.synthigy/.env)
+          synthigy iam add-client "Project Management BFF" --id project-management-bff --type confidential             --secret "$secret" --grant client_credentials --role SUPERUSER --api Synthigy --trusted --local
+          unset SYNTHIGY_HOME
+          cd project-management/go
+          synthigy exec -- go run ./setup
+          synthigy exec -- go generate ./...
+          ls -l gen/generated.go
+          SYNTHIGY_HOME="$RUNNER_TEMP/codegen-engine" synthigy down || true   # the runner goes away anyway
+
       # build.sh puts the CLI on PATH and its engine jar into the image: both are tenant/SYNTHIGY_VERSION
       - name: Pack examples-tenant
         run: |
