@@ -66,6 +66,19 @@ jobs:
               - movies/js/**
               - chat/clj/**
               - project-management/go/**
+              - movies/xsql/**
+              - movies/tour.json
+              - movies/brand/**
+              - chat/xsql/**
+              - chat/tour.json
+              - chat/brand/**
+              - project-management/xsql/**
+              - project-management/tour.json
+              - project-management/brand/**
+              - music/xsql/**
+              - music/tour.json
+              - music/brand/**
+              - datasets/**
               - music/py/**
               - landing/**
               - shared/**
